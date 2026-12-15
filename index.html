@@ -219,7 +219,7 @@ input[type=file].hidden{display:none}
         <button class="btn primary grow" id="btnPickSheet">写真を選ぶ</button>
         <button class="btn grow" id="btnCamSheet">カメラで撮る</button>
       </div>
-      <input type="file" id="fileSheet" class="hidden" accept="image/*">
+      <input type="file" id="fileSheet" class="hidden" accept="image/*,.heic,.heif">
       <input type="file" id="fileSheetCam" class="hidden" accept="image/*" capture="environment">
       <div class="stage" id="sheetStage" style="margin-top:14px">
         <div class="empty" id="sheetEmpty"><span class="big">まだ写真がありません</span>手書きの紙を撮った写真を選んでください。<br>1枚に複数のコピーを書いておくと、まとめて抜き出せます。</div>
@@ -275,7 +275,7 @@ input[type=file].hidden{display:none}
           <button class="btn hidden" id="btnRotateBgL">↺</button>
           <button class="btn hidden" id="btnRotateBgR">↻</button>
         </div>
-        <input type="file" id="fileBg" class="hidden" accept="image/*">
+        <input type="file" id="fileBg" class="hidden" accept="image/*,.heic,.heif">
         <p class="hint">プレビューをドラッグすると、切り抜く位置を動かせます。</p>
         <div class="ctlrow">
           <label for="bgZoom">拡大</label>
@@ -444,8 +444,9 @@ const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
 function mkCanvas(w,h){const c=document.createElement("canvas");c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c;}
 function hexRgb(hex){const n=parseInt(hex.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];}
 let toastTimer=0;
-function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("on");
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("on"),2600);}
+function toast(msg,ms){const t=$("toast");t.textContent=msg;t.classList.add("on");
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("on"),ms||(msg.length>30?6500:2600));}
+function hideToast(){clearTimeout(toastTimer);$("toast").classList.remove("on");}
 
 /* ============ image processing primitives ============ */
 function grayOf(canvas){
@@ -890,15 +891,68 @@ function renderBlock(block,style,targetW){
 <script>
 "use strict";
 /* ============ file loading ============ */
+async function decodeImageBlob(blob){
+  try{return await createImageBitmap(blob,{imageOrientation:"from-image"});}
+  catch(e){
+    return await new Promise((res,rej)=>{
+      const img=new Image(),url=URL.createObjectURL(blob);
+      img.onload=()=>{URL.revokeObjectURL(url);res(img);};
+      img.onerror=err=>{URL.revokeObjectURL(url);rej(err);};
+      img.src=url;
+    });
+  }
+}
+/* Chrome cannot decode HEIC/HEIF (the iPhone original format); Safari can.
+   When picking from the Mac Photos app the HEIC original is handed over
+   as-is, so detection falls back to the ftyp brand when the MIME type or
+   extension is missing. */
+async function isHeicFile(file){
+  const type=(file.type||"").toLowerCase(),name=(file.name||"").toLowerCase();
+  if(type==="image/heic"||type==="image/heif")return true;
+  if(name.endsWith(".heic")||name.endsWith(".heif"))return true;
+  try{
+    const head=new Uint8Array(await file.slice(0,32).arrayBuffer());
+    const ascii=(a,b)=>String.fromCharCode.apply(null,head.subarray(a,b));
+    if(head.length>=12&&ascii(4,8)==="ftyp"){
+      const brands=["heic","heix","hevc","hevm","hevs","heim","heis","mif1","mif2","msf1"];
+      if(brands.indexOf(ascii(8,12))>=0)return true;
+      for(let i=16;i+4<=head.length;i+=4)
+        if(brands.indexOf(ascii(i,i+4))>=0)return true;
+    }
+  }catch(e){/* unreadable header: treat as not HEIC */}
+  return false;
+}
+let heic2anyPromise=null;
+function loadHeicDecoder(){
+  if(window.heic2any)return Promise.resolve(window.heic2any);
+  if(!heic2anyPromise){
+    heic2anyPromise=new Promise((res,rej)=>{
+      const s=document.createElement("script");
+      s.src="https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js";
+      s.onload=()=>window.heic2any?res(window.heic2any):rej(new Error("heic2any missing"));
+      s.onerror=()=>{heic2anyPromise=null;rej(new Error("heic2any load failed"));};
+      document.head.appendChild(s);
+    });
+  }
+  return heic2anyPromise;
+}
 async function loadImageFile(file,maxEdge){
   let bmp=null;
-  try{bmp=await createImageBitmap(file,{imageOrientation:"from-image"});}
+  try{bmp=await decodeImageBlob(file);}
   catch(e){
-    bmp=await new Promise((res,rej)=>{
-      const img=new Image(),url=URL.createObjectURL(file);
-      img.onload=()=>{URL.revokeObjectURL(url);res(img);};
-      img.onerror=rej;img.src=url;
-    });
+    if(!(await isHeicFile(file)))throw e;
+    /* Convert on-device only; the photo itself is never uploaded. */
+    toast("HEIC写真を変換しています…少し待ってください",120000);
+    try{
+      const heic2any=await loadHeicDecoder();
+      const out=await heic2any({blob:file,toType:"image/jpeg",quality:0.92});
+      bmp=await decodeImageBlob(Array.isArray(out)?out[0]:out);
+      hideToast();
+    }catch(e2){
+      const err=new Error("HEIC decode failed");
+      err.userMessage="HEIC写真を読み込めませんでした。写真アプリからJPEGで書き出して選んでみてください";
+      throw err;
+    }
   }
   const iw=bmp.width,ih=bmp.height,k=Math.min(1,maxEdge/Math.max(iw,ih));
   const c=mkCanvas(iw*k,ih*k);
@@ -954,7 +1008,7 @@ async function onSheetFile(file){
     const n=S.blocks.length;
     toast(n>0?n+"個の塊が見つかりました":"塊が見つかりませんでした");
     gotoStep(1);
-  }catch(e){toast("写真を読み込めませんでした");}
+  }catch(e){toast((e&&e.userMessage)||"写真を読み込めませんでした");}
 }
 $("fileSheet").addEventListener("change",e=>{onSheetFile(e.target.files[0]);e.target.value="";});
 $("fileSheetCam").addEventListener("change",e=>{onSheetFile(e.target.files[0]);e.target.value="";});
@@ -1256,7 +1310,7 @@ $("fileBg").addEventListener("change",async e=>{
     $("btnRotateBgL").classList.remove("hidden");
     $("btnRotateBgR").classList.remove("hidden");
     drawBgPreview();
-  }catch(err){toast("写真を読み込めませんでした");}
+  }catch(err){toast((err&&err.userMessage)||"写真を読み込めませんでした");}
 });
 function rotateBg(dir){
   if(!S.bg.img)return;
