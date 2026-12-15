@@ -1,0 +1,1855 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>purimoji｜手描き文字を画像に合成</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f3f5; --card:#ffffff; --ink:#1c2430; --sub:#5d6878; --line:#dde2ea;
+  --accent:#ff5c48; --accent-ink:#ffffff; --navy:#223140; --ok:#1d9e75;
+  --chip:#eef1f5; --stage:#e8ebef; --shadow:0 2px 14px rgba(20,28,40,.10);
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#12161d; --card:#1b212c; --ink:#edf1f7; --sub:#9aa7ba; --line:#2c3544;
+    --chip:#242d3b; --stage:#0d1015; --shadow:0 2px 14px rgba(0,0,0,.45); }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans JP",-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button{font-family:inherit;cursor:pointer}
+button,input,select{min-height:40px}
+.wrap{max-width:1120px;margin:0 auto;padding:14px 14px 40px}
+
+/* step nav */
+.steps{display:flex;gap:6px;margin:2px 0 14px}
+.stepbtn{flex:1;border:1.5px solid var(--line);background:var(--card);color:var(--sub);
+  border-radius:12px;padding:8px 2px;font-size:13px;font-weight:700;line-height:1.25;min-height:48px}
+.stepbtn .n{display:block;font-family:"Yusei Magic",sans-serif;font-size:15px}
+.stepbtn.on{border-color:var(--accent);color:var(--ink);box-shadow:var(--shadow)}
+.stepbtn:disabled{opacity:.45;cursor:default}
+.stepbtn.done{color:var(--ok)}
+
+.panel{display:none}
+.panel.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;
+  padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
+h2{font-family:"Yusei Magic",sans-serif;font-weight:400;font-size:21px;margin:0 0 6px}
+.lead{color:var(--sub);font-size:13.5px;line-height:1.65;margin:0 0 12px}
+.tips{font-size:13px;line-height:1.7;background:var(--chip);border-radius:10px;padding:10px 12px;margin:0 0 14px}
+.tips b{color:var(--accent)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+  border-radius:12px;padding:10px 16px;font-size:15px;font-weight:700;min-height:48px}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.navy{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn:disabled{opacity:.4;cursor:default;transform:none}
+.btn.small{min-height:40px;padding:7px 12px;font-size:13.5px;border-radius:10px}
+.btn.toggle[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap}
+.btnrow .grow{flex:1}
+.navrow{display:flex;gap:10px;margin-top:4px}
+.navrow .primary{flex:1}
+
+.stage{background:var(--stage);border-radius:14px;overflow:hidden;position:relative;
+  border:1px solid var(--line)}
+.stage canvas{display:block;width:100%;height:auto;touch-action:none}
+.empty{padding:44px 18px;text-align:center;color:var(--sub);font-size:14px;line-height:1.8}
+.empty .big{font-family:"Yusei Magic",sans-serif;font-size:19px;color:var(--ink);display:block;margin-bottom:6px}
+
+.ctlrow{display:flex;align-items:center;gap:12px;margin:14px 0 4px;flex-wrap:wrap}
+.ctlrow label{font-size:13.5px;font-weight:700;white-space:nowrap}
+.ctlrow input[type=range]{flex:1;min-width:130px;accent-color:var(--accent);height:40px}
+.ctlrow .val{font-size:13px;color:var(--sub);min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+.hint{font-size:12.5px;color:var(--sub);line-height:1.6;margin:6px 0 0}
+.status{font-size:14px;font-weight:700;margin:12px 0 0}
+.status .sub{font-weight:400;color:var(--sub);font-size:13px}
+
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{border:1.5px solid var(--line);background:var(--card);color:var(--sub);border-radius:999px;
+  padding:8px 14px;font-size:13.5px;font-weight:700;min-height:40px}
+.chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.chip .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line);margin-right:6px;vertical-align:1px}
+.chip[aria-pressed="true"] .dot{background:var(--accent)}
+
+.seg{display:flex;background:var(--chip);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:transparent;color:var(--sub);border-radius:9px;
+  font-size:14px;font-weight:700;padding:9px 4px;min-height:42px}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+
+.swatches{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sw{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);padding:0;position:relative;flex:none}
+.sw[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--card),0 0 0 4.5px var(--accent)}
+.sw input[type=color]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.sw.custom{background:conic-gradient(#f66,#ff6,#6f6,#6cf,#66f,#f6f,#f66)}
+
+.presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.preset{border:1.5px solid var(--line);border-radius:12px;padding:10px 4px 8px;background:var(--card);
+  font-size:12.5px;font-weight:700;color:var(--ink);min-height:64px;line-height:1.35}
+.preset .sample{display:block;font-family:"Yusei Magic",sans-serif;font-size:19px;margin-bottom:3px}
+.preset:active{border-color:var(--accent)}
+
+.group{margin:18px 0 0}
+.group>h3{font-size:13px;margin:0 0 9px;color:var(--sub);letter-spacing:.04em}
+.switchrow{display:flex;align-items:center;gap:10px;margin:10px 0}
+.switchrow .grow{flex:1;font-size:14px;font-weight:700}
+
+.tray{display:flex;gap:10px;flex-wrap:wrap}
+.trayitem{width:84px;border:1.5px solid var(--line);border-radius:12px;background:
+  repeating-conic-gradient(#cfd6df 0 25%,#f4f6f9 0 50%) 0 0/16px 16px;
+  padding:6px;min-height:64px}
+.trayitem img,.trayitem canvas{width:100%;height:52px;object-fit:contain;display:block}
+.trayitem span{display:block;font-size:11.5px;font-weight:700;color:var(--navy);margin-top:4px;
+  background:rgba(255,255,255,.85);border-radius:6px;padding:2px 0}
+
+.exportimg{width:100%;border-radius:12px;border:1px solid var(--line);display:block;background:
+  repeating-conic-gradient(#cfd6df 0 25%,#f4f6f9 0 50%) 0 0/20px 20px}
+.blockrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.blockrow:first-of-type{border-top:0}
+.blockrow .thumb{width:96px;height:64px;flex:none;border-radius:10px;border:1px solid var(--line);
+  background:repeating-conic-gradient(#cfd6df 0 25%,#f4f6f9 0 50%) 0 0/14px 14px;
+  display:flex;align-items:center;justify-content:center;overflow:hidden}
+.blockrow .thumb canvas{max-width:100%;max-height:100%}
+.blockrow .meta{flex:1;font-size:13.5px;font-weight:700}
+.blockrow .meta small{display:block;color:var(--sub);font-weight:400;margin-top:2px}
+
+.modal{position:fixed;inset:0;background:rgba(10,14,20,.95);display:none;z-index:50;
+  overflow:auto;padding:22px 14px calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.modal.on{display:block}
+.modal .inner{max-width:560px;margin:0 auto;color:#fff;text-align:center}
+.modal h3{font-family:"Yusei Magic",sans-serif;font-weight:400;font-size:19px;margin:0 0 4px}
+.modal p{color:#b9c4d4;font-size:13px;line-height:1.7;margin:0 0 16px}
+.modal .shot{margin:0 auto 18px;background:#000;border-radius:8px;overflow:hidden}
+.modal .shot canvas{display:block;width:100%;height:auto}
+.modal .cap{font-size:12.5px;color:#b9c4d4;margin:-10px 0 18px}
+.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  background:var(--navy);color:#fff;font-size:13.5px;font-weight:700;border-radius:999px;
+  padding:11px 18px;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:92vw;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%)}
+
+.editorgrid{display:grid;gap:14px}
+@media(min-width:900px){
+  .editorgrid{grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);align-items:start}
+  .editorleft{position:sticky;top:14px}
+}
+@media(max-width:899px){
+  .editorleft{position:sticky;top:8px;z-index:5}
+  .editorleft .card{padding:10px}
+}
+.hidden{display:none!important}
+input[type=file].hidden{display:none}
+
+/* goal / flow on first screen */
+.goal{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+.example{flex:1 1 230px;max-width:320px;aspect-ratio:16/9;background:var(--navy);
+  border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;overflow:hidden}
+.example .ex-main{font-family:"Yusei Magic",sans-serif;font-size:31px;color:#fff;transform:rotate(-2deg);
+  text-shadow:2.5px 0 0 #141414,-2.5px 0 0 #141414,0 2.5px 0 #141414,0 -2.5px 0 #141414,
+  2px 2px 0 #141414,-2px 2px 0 #141414,2px -2px 0 #141414,-2px -2px 0 #141414}
+.example .ex-sub{font-size:13px;font-weight:700;color:#ffd640;transform:rotate(-2deg);
+  text-shadow:1.5px 0 0 #141414,-1.5px 0 0 #141414,0 1.5px 0 #141414,0 -1.5px 0 #141414}
+.goal-text{flex:1 1 220px;min-width:210px}
+.goal-lead{font-size:15px;font-weight:700;line-height:1.6;margin:0 0 10px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0 0 8px;padding:0}
+.flow li{position:relative;background:var(--chip);border-radius:999px;padding:7px 13px;
+  font-size:13.5px;font-weight:700}
+.flow li+li{margin-left:20px}
+.flow li+li::before{content:"→";position:absolute;left:-21px;top:50%;transform:translateY(-50%);
+  color:var(--sub);font-weight:700}
+
+/* collapsible secondary controls */
+.fold{border:1.5px dashed var(--line);border-radius:12px;margin-top:14px}
+.fold>summary{list-style:none;cursor:pointer;min-height:48px;display:flex;align-items:center;gap:9px;
+  padding:10px 14px;font-size:14.5px;font-weight:700}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary span{font-size:12.5px;font-weight:400;color:var(--sub)}
+.fold>summary::after{content:"›";margin-left:auto;font-size:20px;color:var(--sub);
+  transition:transform .2s;line-height:1}
+.fold[open]>summary::after{transform:rotate(90deg)}
+.fold-body{padding:2px 14px 14px}
+
+/* editor tabs */
+.tabpanel{display:none;padding-top:14px}
+.tabpanel.on{display:block}
+.btn.big{font-size:17px;min-height:58px;border-radius:14px}
+
+/* keep the main next-step button reachable */
+.navrow{position:sticky;z-index:6;
+  bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  background:var(--card);border:1px solid var(--line);border-radius:16px;
+  padding:10px;box-shadow:var(--shadow)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="steps" aria-label="手順">
+    <button class="stepbtn on" data-step="1"><span class="n">1</span>紙を取り込む</button>
+    <button class="stepbtn" data-step="2" disabled><span class="n">2</span>背景を選ぶ</button>
+    <button class="stepbtn" data-step="3" disabled><span class="n">3</span>配置と見た目</button>
+    <button class="stepbtn" data-step="4" disabled><span class="n">4</span>書き出し</button>
+  </nav>
+
+  <!-- STEP 1 -->
+  <section class="panel on" id="panel1">
+    <div class="card">
+      <h2>紙の写真を取り込む</h2>
+      <div class="goal" id="goalBox">
+        <div class="example" aria-hidden="true">
+          <span class="ex-main">手書きが主役！</span>
+          <span class="ex-sub">サムネ・告知に</span>
+        </div>
+        <div class="goal-text">
+          <p class="goal-lead">紙に書いた文字を抜き出して、画像に載せられます。</p>
+          <ol class="flow"><li>写真を選ぶ</li><li>置く</li><li>保存</li></ol>
+          <p class="hint">細かい設定はあとから。まずは紙の写真を選ぶだけです。</p>
+        </div>
+      </div>
+      <p class="tips" id="sheetTips">コツ：<b>白い紙</b>に<b>濃いペン</b>で大きく書く。影が落ちない明るい場所で、紙が画面いっぱいになるように撮るときれいに抜けます。</p>
+      <div class="btnrow">
+        <button class="btn primary grow" id="btnPickSheet">写真を選ぶ</button>
+        <button class="btn grow" id="btnCamSheet">カメラで撮る</button>
+      </div>
+      <input type="file" id="fileSheet" class="hidden" accept="image/*">
+      <input type="file" id="fileSheetCam" class="hidden" accept="image/*" capture="environment">
+      <div class="stage" id="sheetStage" style="margin-top:14px">
+        <div class="empty" id="sheetEmpty"><span class="big">まだ写真がありません</span>手書きの紙を撮った写真を選んでください。<br>1枚に複数のコピーを書いておくと、まとめて抜き出せます。</div>
+        <canvas id="sheetCanvas" class="hidden"></canvas>
+      </div>
+      <div id="sheetControls" class="hidden">
+        <p class="status" id="detectStatus"></p>
+        <div class="chips" id="blockChips"></div>
+        <div class="btnrow" style="margin-top:12px">
+          <button class="btn small toggle" id="btnErase" aria-pressed="false">ノイズを消す</button>
+          <button class="btn small" id="btnEraseUndo" disabled>消したのを1つ戻す</button>
+        </div>
+        <p class="hint hidden" id="eraseHint">消したい点や汚れを写真の上でタップしてください。その点だけ消えます。文字そのものは消えません。</p>
+        <details class="fold" id="rescueBox">
+          <summary>うまく抜けないとき<span>回転・濃さ・手で囲む</span></summary>
+          <div class="fold-body">
+            <div class="ctlrow" style="margin-top:4px">
+              <label for="threshRange">インクの濃さ</label>
+              <input type="range" id="threshRange" min="18" max="55" step="1" value="34">
+              <span class="val" id="threshVal">ふつう</span>
+            </div>
+            <p class="hint">薄い字が拾えないときは左へ、影や汚れまで拾うときは右へ。写真が横向きのときは回転してください。</p>
+            <div class="btnrow" style="margin-top:12px">
+              <button class="btn small" id="btnRotateSheetL">↺ 左へ90°</button>
+              <button class="btn small" id="btnRotateSheetR">↻ 右へ90°</button>
+              <button class="btn small toggle" id="btnManual" aria-pressed="false">手で囲んで追加</button>
+              <button class="btn small" id="btnRedetect">検出し直す</button>
+            </div>
+            <p class="hint hidden" id="manualHint">写真の上をドラッグして、塊を四角で囲んでください。</p>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div class="navrow">
+      <button class="btn primary" id="toStep2" disabled>背景を選ぶ →</button>
+    </div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" id="panel2">
+    <div class="card">
+      <h2>背景と大きさを選ぶ</h2>
+      <p class="lead">サムネは16:9、SNS告知は4:5や1:1が目安です。</p>
+      <div class="chips" id="ratioChips" style="margin:0 0 16px"></div>
+      <div class="seg" id="bgSeg" role="group" aria-label="背景の種類">
+        <button data-bg="image" aria-pressed="false">背景画像</button>
+        <button data-bg="solid" aria-pressed="true">単色</button>
+        <button data-bg="transparent" aria-pressed="false">透明</button>
+      </div>
+      <div id="bgImageBox" class="hidden" style="margin-top:14px">
+        <div class="btnrow">
+          <button class="btn grow" id="btnPickBg">背景の写真を選ぶ</button>
+          <button class="btn hidden" id="btnRotateBgL">↺</button>
+          <button class="btn hidden" id="btnRotateBgR">↻</button>
+        </div>
+        <input type="file" id="fileBg" class="hidden" accept="image/*">
+        <p class="hint">プレビューをドラッグすると、切り抜く位置を動かせます。</p>
+        <div class="ctlrow">
+          <label for="bgZoom">拡大</label>
+          <input type="range" id="bgZoom" min="100" max="250" step="1" value="100">
+          <span class="val" id="bgZoomVal">100%</span>
+        </div>
+      </div>
+      <div id="bgSolidBox" style="margin-top:14px">
+        <div class="swatches" id="bgSwatches"></div>
+      </div>
+      <p class="hint hidden" id="bgTransHint" style="margin-top:12px">透明背景で書き出すと、Canvaなどに素材として載せられます。</p>
+      <div class="stage" style="margin-top:14px">
+        <canvas id="bgCanvas"></canvas>
+      </div>
+      <p class="hint" id="bgSizeLabel"></p>
+    </div>
+    <div class="navrow">
+      <button class="btn" data-goto="1">← 戻る</button>
+      <button class="btn primary" id="toStep3">このまま配置する →</button>
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" id="panel3">
+    <div class="editorgrid">
+      <div class="editorleft">
+        <div class="card">
+          <div class="stage"><canvas id="editCanvas"></canvas></div>
+          <div class="btnrow" style="margin-top:12px">
+            <button class="btn small" id="btnUndo">↩ 取り消し</button>
+            <button class="btn small" id="btnSmallView">小さく見る</button>
+          </div>
+          <p class="hint">ドラッグで移動、2本指で拡大・回転。選んだ塊の角の丸で大きさ、上の丸で角度を変えられます。</p>
+        </div>
+      </div>
+      <div>
+        <div class="card" id="styleCard">
+          <h2 style="font-size:18px">見た目と配置</h2>
+          <p class="lead hidden" id="noSelHint">画像の上の塊をタップすると見た目を変えられます。塊の追加は「配置」からどうぞ。</p>
+          <div class="seg" id="editTabs" role="tablist" aria-label="編集の種類">
+            <button data-tab="style" aria-pressed="true">スタイル</button>
+            <button data-tab="adjust" aria-pressed="false">調整</button>
+            <button data-tab="place" aria-pressed="false">配置</button>
+          </div>
+          <div class="tabpanel on" data-panel="style">
+            <div class="needs-sel">
+              <p class="hint" style="margin:0 0 10px">まず見た目を選ぶだけでOKです。細かい調整は「調整」へ。</p>
+              <div class="presets" id="presetBox"></div>
+              <div class="group">
+                <h3>文字の色</h3>
+                <div class="swatches" id="inkSwatches"></div>
+              </div>
+            </div>
+          </div>
+          <div class="tabpanel" data-panel="adjust">
+            <div class="needs-sel">
+              <div class="ctlrow" style="margin-top:0">
+                <label for="thickRange">線の太さ</label>
+                <input type="range" id="thickRange" min="0" max="8" step="0.5" value="3">
+                <span class="val" id="thickVal"></span>
+              </div>
+              <div class="switchrow">
+                <span class="grow">縁取り</span>
+                <button class="btn small toggle" id="outlineToggle" aria-pressed="true">あり</button>
+              </div>
+              <div id="outlineBody">
+                <div class="swatches" id="outlineSwatches"></div>
+                <div class="ctlrow">
+                  <label for="outlineRange">縁の太さ</label>
+                  <input type="range" id="outlineRange" min="2" max="30" step="1" value="14">
+                  <span class="val" id="outlineVal"></span>
+                </div>
+              </div>
+              <div class="switchrow">
+                <span class="grow">影</span>
+                <button class="btn small toggle" id="shadowToggle" aria-pressed="true">あり</button>
+              </div>
+              <div class="switchrow">
+                <span class="grow">内側を塗る（吹き出し用）</span>
+                <button class="btn small toggle" id="fillToggle" aria-pressed="false">なし</button>
+              </div>
+              <div id="fillBody" class="hidden">
+                <div class="swatches" id="fillSwatches"></div>
+              </div>
+            </div>
+          </div>
+          <div class="tabpanel" data-panel="place">
+            <div class="needs-sel">
+              <div class="ctlrow" style="margin-top:0">
+                <label for="sizeRange">大きさ</label>
+                <input type="range" id="sizeRange" min="8" max="140" step="1" value="50">
+                <span class="val" id="sizeVal"></span>
+              </div>
+              <div class="ctlrow">
+                <label for="rotRange">角度</label>
+                <input type="range" id="rotRange" min="-180" max="180" step="1" value="0">
+                <span class="val" id="rotVal"></span>
+              </div>
+              <div class="group">
+                <h3>重なりと複製</h3>
+                <div class="btnrow">
+                  <button class="btn small" id="btnFront">前面へ</button>
+                  <button class="btn small" id="btnBack">背面へ</button>
+                  <button class="btn small" id="btnDup">複製</button>
+                  <button class="btn small" id="btnDel">削除</button>
+                </div>
+              </div>
+            </div>
+            <div class="group">
+              <h3>塊を追加</h3>
+              <p class="hint" style="margin:0 0 10px">タップすると画像の真ん中に置きます。</p>
+              <div class="tray" id="blockTray"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="navrow">
+      <button class="btn" data-goto="2">← 背景に戻る</button>
+      <button class="btn primary" id="toStep4">書き出し →</button>
+    </div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="panel" id="panel4">
+    <div class="card">
+      <h2>書き出し</h2>
+      <p class="lead" id="exportMeta"></p>
+      <img class="exportimg" id="exportImg" alt="合成した画像のプレビュー">
+      <div class="btnrow" style="margin-top:14px">
+        <button class="btn primary big grow" id="btnSave">PNGを保存</button>
+        <button class="btn grow hidden" id="btnShare">共有する</button>
+      </div>
+      <p class="hint">保存できないときは、上の画像を長押しして保存してください。</p>
+      <details class="fold" id="blockExportBox">
+        <summary>塊だけ透過PNGで保存<span>素材用</span></summary>
+        <div class="fold-body">
+          <p class="lead">Canvaなどに素材として渡す用です。見た目は配置画面の設定を引き継ぎます。</p>
+          <div id="blockExportList"></div>
+        </div>
+      </details>
+    </div>
+    <div class="navrow">
+      <button class="btn" data-goto="3">← 配置に戻る</button>
+    </div>
+  </section>
+</div>
+
+<div class="modal" id="smallModal" role="dialog" aria-label="小さく見る">
+  <div class="inner">
+    <h3>小さく見ると、読める？</h3>
+    <p>サムネ一覧やタイムラインで見える大きさです。<br>読めない文字は、線を太くするか縁取りを強くしてみてください。</p>
+    <div class="shot" style="width:min(320px,88vw)"><canvas id="smallCanvas320" width="320"></canvas></div>
+    <div class="cap">幅320px</div>
+    <div class="shot" style="width:min(160px,60vw)"><canvas id="smallCanvas160" width="160"></canvas></div>
+    <div class="cap">幅160px</div>
+    <button class="btn primary" id="btnCloseSmall" style="min-width:180px">閉じる</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+/* ============ utils ============ */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+function mkCanvas(w,h){const c=document.createElement("canvas");c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c;}
+function hexRgb(hex){const n=parseInt(hex.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];}
+let toastTimer=0;
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("on");
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("on"),2600);}
+
+/* ============ image processing primitives ============ */
+function grayOf(canvas){
+  const w=canvas.width,h=canvas.height;
+  const d=canvas.getContext("2d").getImageData(0,0,w,h).data;
+  const g=new Float32Array(w*h);
+  for(let i=0,p=0;i<g.length;i++,p+=4)g[i]=0.299*d[p]+0.587*d[p+1]+0.114*d[p+2];
+  return g;
+}
+/* sliding-window maximum/minimum, separable, radius r */
+function slidingExtreme(src,w,h,r,sign){
+  const tmp=new Float32Array(w*h),out=new Float32Array(w*h),dq=new Int32Array(Math.max(w,h)+2*r+2);
+  for(let y=0;y<h;y++){const row=y*w;let head=0,tail=0;
+    for(let x=-r;x<w;x++){
+      const xi=x+r;
+      if(xi<w){const v=sign*src[row+xi];
+        while(tail>head&&sign*src[row+dq[tail-1]]<=v)tail--;
+        dq[tail++]=xi;}
+      while(tail>head&&dq[head]<x-r)head++;
+      if(x>=0)tmp[row+x]=src[row+dq[head]];
+    }}
+  for(let x=0;x<w;x++){let head=0,tail=0;
+    for(let y=-r;y<h;y++){
+      const yi=y+r;
+      if(yi<h){const v=sign*tmp[yi*w+x];
+        while(tail>head&&sign*tmp[dq[tail-1]*w+x]<=v)tail--;
+        dq[tail++]=yi;}
+      while(tail>head&&dq[head]<y-r)head++;
+      if(y>=0)out[y*w+x]=tmp[dq[head]*w+x];
+    }}
+  return out;
+}
+function slidingMax(src,w,h,r){return slidingExtreme(src,w,h,r,1);}
+function slidingMin(src,w,h,r){return slidingExtreme(src,w,h,r,-1);}
+function boxBlur(src,w,h,r){
+  if(r<1)return src;
+  const tmp=new Float32Array(w*h),out=new Float32Array(w*h),win=2*r+1;
+  for(let y=0;y<h;y++){const row=y*w;let acc=0;
+    for(let x=-r;x<=r;x++)acc+=src[row+clamp(x,0,w-1)];
+    for(let x=0;x<w;x++){tmp[row+x]=acc/win;
+      acc+=src[row+clamp(x+r+1,0,w-1)]-src[row+clamp(x-r,0,w-1)];}}
+  for(let x=0;x<w;x++){let acc=0;
+    for(let y=-r;y<=r;y++)acc+=tmp[clamp(y,0,h-1)*w+x];
+    for(let y=0;y<h;y++){out[y*w+x]=acc/win;
+      acc+=tmp[clamp(y+r+1,0,h-1)*w+x]-tmp[clamp(y-r,0,h-1)*w+x];}}
+  return out;
+}
+/* Shadow removal by illumination normalization.
+   Background (paper brightness incl. the photographer's shadow) is estimated
+   by morphological closing: max-then-min with radius r erases ink strokes
+   narrower than 2r while keeping the shadow edge where it is, then a light
+   blur smooths it. The score is relative darkness 255*(1-gray/bg), so ink
+   inside a shadow (paper ~140, dot ~2) scores as high as ink in bright
+   light, while shadowed paper itself scores near 0. */
+function inkScore(gray,w,h,r){
+  r=Math.max(2,Math.round(r));
+  let bg=slidingMin(slidingMax(gray,w,h,r),w,h,r);
+  bg=boxBlur(bg,w,h,Math.max(1,Math.round(r*0.35)));
+  const score=new Float32Array(w*h);
+  for(let i=0;i<score.length;i++){
+    const b=bg[i]>50?bg[i]:50;
+    score[i]=255*(bg[i]-gray[i])/b;
+  }
+  return score;
+}
+/* chamfer distance to nearest zero pixel of mask (mask: Uint8 0/1).
+   Optional per-axis step weights give an elliptical metric. */
+function distToZero(mask,w,h,wx,wy){
+  wx=wx||1;wy=wy||1;
+  const INF=1e9,d=new Float32Array(w*h),D=Math.sqrt(wx*wx+wy*wy);
+  for(let i=0;i<d.length;i++)d[i]=mask[i]?INF:0;
+  for(let y=0;y<h;y++){const row=y*w;
+    for(let x=0;x<w;x++){const i=row+x;if(!mask[i])continue;let m=d[i],v;
+      if(x>0&&(v=d[i-1]+wx)<m)m=v;
+      if(y>0){
+        if((v=d[i-w]+wy)<m)m=v;
+        if(x>0&&(v=d[i-w-1]+D)<m)m=v;
+        if(x<w-1&&(v=d[i-w+1]+D)<m)m=v;
+      }
+      d[i]=m;}}
+  for(let y=h-1;y>=0;y--){const row=y*w;
+    for(let x=w-1;x>=0;x--){const i=row+x;if(!mask[i])continue;let m=d[i],v;
+      if(x<w-1&&(v=d[i+1]+wx)<m)m=v;
+      if(y<h-1){
+        if((v=d[i+w]+wy)<m)m=v;
+        if(x<w-1&&(v=d[i+w+1]+D)<m)m=v;
+        if(x>0&&(v=d[i+w-1]+D)<m)m=v;
+      }
+      d[i]=m;}}
+  return d;
+}
+/* fill holes: zeros not reachable from border become 1 */
+function fillHoles(mask,w,h){
+  const seen=new Uint8Array(w*h),stack=new Int32Array(w*h);let sp=0;
+  const push=i=>{if(!mask[i]&&!seen[i]){seen[i]=1;stack[sp++]=i;}};
+  for(let x=0;x<w;x++){push(x);push((h-1)*w+x);}
+  for(let y=0;y<h;y++){push(y*w);push(y*w+w-1);}
+  while(sp>0){const i=stack[--sp],x=i%w,y=(i/w)|0;
+    if(x>0)push(i-1);if(x<w-1)push(i+1);if(y>0)push(i-w);if(y<h-1)push(i+w);}
+  const out=new Uint8Array(w*h);
+  for(let i=0;i<out.length;i++)out[i]=(mask[i]||!seen[i])?1:0;
+  return out;
+}
+/* connected components (8-connectivity, two-pass union-find).
+   Returns labels, count, sizes, bboxes */
+function labelComponents(mask,w,h){
+  const lab=new Int32Array(w*h),parent=[0];
+  function find(a){while(parent[a]!==a){parent[a]=parent[parent[a]];a=parent[a];}return a;}
+  for(let y=0;y<h;y++){const row=y*w;
+    for(let x=0;x<w;x++){const i=row+x;if(!mask[i])continue;
+      let best=0;
+      const consider=j=>{const l=lab[j];if(!l)return;
+        const r=find(l);
+        if(!best)best=r;else if(r!==best)parent[Math.max(r,best)]=Math.min(r,best),best=Math.min(r,best);};
+      if(x>0)consider(i-1);
+      if(y>0){consider(i-w);
+        if(x>0)consider(i-w-1);
+        if(x<w-1)consider(i-w+1);}
+      if(!best){best=parent.length;parent.push(best);}
+      lab[i]=best;
+    }}
+  const remap=new Int32Array(parent.length),sizes=[0],boxes=[null];
+  let n=0;
+  for(let y=0;y<h;y++){const row=y*w;
+    for(let x=0;x<w;x++){const i=row+x;if(!lab[i])continue;
+      const r=find(lab[i]);
+      let id=remap[r];
+      if(!id){id=++n;remap[r]=id;sizes.push(0);boxes.push({x0:x,y0:y,x1:x,y1:y});}
+      lab[i]=id;sizes[id]++;
+      const b=boxes[id];
+      if(x<b.x0)b.x0=x;if(x>b.x1)b.x1=x;if(y<b.y0)b.y0=y;if(y>b.y1)b.y1=y;
+    }}
+  return{lab,n,sizes,boxes};
+}
+/* Paper region: brightest large area. Keeping only the largest bright
+   component drops bright floor/desk patches separated by the dark desk,
+   and filling holes keeps shadowed paper enclosed by bright paper. */
+function paperMask(gray,w,h){
+  let paper=new Uint8Array(w*h),n=0;
+  for(let i=0;i<paper.length;i++){paper[i]=gray[i]>85?1:0;n+=paper[i];}
+  if(n===0)return{paper,count:0};
+  const lc=labelComponents(paper,w,h);
+  let best=1;
+  for(let id=2;id<=lc.n;id++)if(lc.sizes[id]>lc.sizes[best])best=id;
+  for(let i=0;i<paper.length;i++)paper[i]=lc.lab[i]===best?1:0;
+  return{paper:fillHoles(paper,w,h),count:n};
+}
+/* Drop dust components, but rescue punctuation-sized ones (the dot of ! or ?,
+   dakuten) that sit near a larger ink component. Only isolated specks go. */
+function pruneSmall(mask,w,h,minArea,rescueDist,minRescue){
+  const lc=labelComponents(mask,w,h);
+  const keep=new Uint8Array(lc.n+1);
+  let hasBig=false;
+  for(let id=1;id<=lc.n;id++)if(lc.sizes[id]>=minArea){keep[id]=1;hasBig=true;}
+  if(hasBig&&rescueDist>0){
+    const inv=new Uint8Array(w*h);
+    for(let i=0;i<inv.length;i++)inv[i]=(mask[i]&&keep[lc.lab[i]])?0:1;
+    const dist=distToZero(inv,w,h);
+    const near=new Float32Array(lc.n+1).fill(Infinity);
+    for(let i=0;i<mask.length;i++){
+      if(!mask[i])continue;
+      const id=lc.lab[i];
+      if(!keep[id]&&dist[i]<near[id])near[id]=dist[i];
+    }
+    for(let id=1;id<=lc.n;id++)
+      if(!keep[id]&&lc.sizes[id]>=minRescue&&near[id]<=rescueDist)keep[id]=1;
+  }
+  const out=new Uint8Array(w*h);
+  for(let i=0;i<out.length;i++)out[i]=(mask[i]&&keep[lc.lab[i]])?1:0;
+  return out;
+}
+/* soft dilation of alpha (Float32 0..1) by radius r px */
+function dilateAlpha(alpha,w,h,r){
+  if(r<=0.05)return alpha;
+  const inv=new Uint8Array(w*h);
+  for(let i=0;i<inv.length;i++)inv[i]=alpha[i]>0.35?0:1;
+  const d=distToZero(inv,w,h),out=new Float32Array(w*h);
+  for(let i=0;i<out.length;i++){
+    const grown=clamp(r+1-d[i],0,1)*0.98;
+    out[i]=alpha[i]>grown?alpha[i]:grown;
+  }
+  return out;
+}
+
+/* ============ app state ============ */
+const RATIOS=[
+  {id:"16:9",label:"16:9 サムネ",w:1920,h:1080},
+  {id:"4:5",label:"4:5",w:1600,h:2000},
+  {id:"1:1",label:"1:1",w:1600,h:1600},
+  {id:"9:16",label:"9:16",w:1080,h:1920},
+  {id:"orig",label:"元の比率",w:1600,h:1200}
+];
+const INK_COLORS=["#ffffff","#141414","#ffd640","#e83a2a","#ff7a5c","#2a7fff"];
+const BG_COLORS=["#223140","#ffffff","#141414","#f6e8d8","#ffd640","#ff7a5c","#2a7fff","#1d9e75"];
+const PRESETS=[
+  {name:"白文字＋黒縁",sample:"あ",ink:"#ffffff",thick:3,outlineOn:true,outline:"#141414",outlineW:14,shadow:true,fillOn:false,fill:"#ffffff"},
+  {name:"黒文字＋白縁",sample:"あ",ink:"#141414",thick:3,outlineOn:true,outline:"#ffffff",outlineW:14,shadow:true,fillOn:false,fill:"#ffffff"},
+  {name:"黄文字＋黒縁",sample:"あ",ink:"#ffd640",thick:3,outlineOn:true,outline:"#141414",outlineW:14,shadow:true,fillOn:false,fill:"#ffffff"},
+  {name:"赤文字＋白縁",sample:"あ",ink:"#ff5c48",thick:3,outlineOn:true,outline:"#ffffff",outlineW:14,shadow:true,fillOn:false,fill:"#ffffff"},
+  {name:"黒文字のみ",sample:"あ",ink:"#141414",thick:2,outlineOn:false,outline:"#ffffff",outlineW:14,shadow:false,fillOn:false,fill:"#ffffff"},
+  {name:"吹き出し",sample:"あ",ink:"#141414",thick:2.5,outlineOn:false,outline:"#ffffff",outlineW:14,shadow:true,fillOn:true,fill:"#ffffff"}
+];
+const S={
+  step:1, sheet:null, sheetVer:0, thresh:34, blocks:[], manualMode:false,
+  eraseMode:false, erased:[], eraseVer:0,
+  bg:{type:"solid",color:"#223140",img:null,offX:0,offY:0,zoom:1},
+  ratio:"16:9", layers:[], selId:null, history:[], layersSig:"", nextId:1
+};
+function designSize(){
+  const r=RATIOS.find(x=>x.id===S.ratio);
+  if(S.ratio==="orig"&&S.bg.img){
+    const iw=S.bg.img.width,ih=S.bg.img.height,k=Math.min(1,2400/Math.max(iw,ih));
+    return{w:Math.round(iw*k),h:Math.round(ih*k)};
+  }
+  return{w:r.w,h:r.h};
+}
+function selectedBlocks(){return S.blocks.filter(b=>b.selected);}
+/* Manually erased noise: each entry is a dilated component mask in sheet
+   coordinates. Zeroing it out of both the detection mask and the extracted
+   alpha keeps the speck out of the block frames and the exported PNG.
+   (offX,offY) is the sheet coordinate of pixel (0,0); scale maps sheet px
+   to array px. */
+function applyErased(arr,w,h,offX,offY,scaleX,scaleY){
+  for(const e of S.erased){
+    const x0=Math.max(0,Math.floor((e.x-offX)*scaleX));
+    const x1=Math.min(w-1,Math.ceil((e.x+e.w-offX)*scaleX));
+    const y0=Math.max(0,Math.floor((e.y-offY)*scaleY));
+    const y1=Math.min(h-1,Math.ceil((e.y+e.h-offY)*scaleY));
+    for(let y=y0;y<=y1;y++){
+      const sy=Math.floor(offY+(y+0.5)/scaleY)-e.y;
+      if(sy<0||sy>=e.h)continue;
+      for(let x=x0;x<=x1;x++){
+        const sx=Math.floor(offX+(x+0.5)/scaleX)-e.x;
+        if(sx>=0&&sx<e.w&&e.mask[sy*e.w+sx])arr[y*w+x]=0;
+      }
+    }
+  }
+}
+
+/* ============ detection ============ */
+function detectBlocks(){
+  if(!S.sheet)return;
+  const sheet=S.sheet,sw=sheet.width,sh=sheet.height;
+  const smallW=Math.min(1008,sw),smallH=Math.max(1,Math.round(sh*smallW/sw));
+  const sc=mkCanvas(smallW,smallH);
+  sc.getContext("2d").drawImage(sheet,0,0,smallW,smallH);
+  const gray=grayOf(sc);
+  /* shadow removal first: relative-darkness score against the local paper
+     brightness, so the slider threshold works the same inside a shadow */
+  const score=inkScore(gray,smallW,smallH,21*smallW/4032);
+  /* paper mask eroded so the desk edge is excluded. The brightness floor
+     stays low (85) because shadowed paper is still paper. */
+  const paper=paperMask(gray,smallW,smallH).paper;
+  const erode=Math.max(2,Math.round(9*smallW/1008));
+  const pd=distToZero(paper,smallW,smallH);
+  const u=smallW/1008;
+  let ink=new Uint8Array(smallW*smallH);
+  for(let i=0;i<ink.length;i++)ink[i]=(score[i]>S.thresh*1.5&&pd[i]>erode)?1:0;
+  applyErased(ink,smallW,smallH,0,0,smallW/sw,smallH/sh);
+  /* remove dust, but keep !? dots and dakuten near larger ink */
+  ink=pruneSmall(ink,smallW,smallH,Math.max(3,5*u*u),24*u,2);
+  /* cluster by elliptical dilation: wide horizontally so a line with a
+     space stays one block, narrow vertically so stacked lines separate */
+  const inv=new Uint8Array(smallW*smallH);
+  for(let i=0;i<inv.length;i++)inv[i]=ink[i]?0:1;
+  const dd=distToZero(inv,smallW,smallH,1/(33*u),1/(18*u));
+  const dil=new Uint8Array(smallW*smallH);
+  for(let i=0;i<dil.length;i++)dil[i]=dd[i]<=1?1:0;
+  const lc=labelComponents(dil,smallW,smallH);
+  const minInk=Math.max(15,40*u*u),found=[];
+  const agg={};
+  for(let i=0;i<ink.length;i++){
+    if(!ink[i])continue;
+    const id=lc.lab[i],x=i%smallW,y=(i/smallW)|0;
+    let a=agg[id];
+    if(!a)a=agg[id]={n:0,x0:x,y0:y,x1:x,y1:y};
+    a.n++;if(x<a.x0)a.x0=x;if(x>a.x1)a.x1=x;if(y<a.y0)a.y0=y;if(y>a.y1)a.y1=y;
+  }
+  const kx=sw/smallW,ky=sh/smallH;
+  for(const id in agg){
+    const a=agg[id];
+    if(a.n<minInk)continue;
+    const bw=a.x1-a.x0+1,bh=a.y1-a.y0+1;
+    if(a.n/(bw*bh)>0.62)continue; /* solid blob = desk/shadow, not handwriting */
+    found.push({x:a.x0*kx,y:a.y0*ky,w:bw*kx,h:bh*ky});
+  }
+  found.sort((a,b)=>(a.y-b.y)||(a.x-b.x));
+  const manual=S.blocks.filter(b=>b.manual);
+  /* keep id and selected state of a block that is still in the same place,
+     so erasing a speck (or nudging the threshold) does not reset choices
+     or the placement built on top of them */
+  const prev=S.blocks.filter(b=>!b.manual),used=new Set();
+  S.blocks=found.map(b=>{
+    let match=null,best=0;
+    for(const p of prev){
+      if(used.has(p.id))continue;
+      const ix=Math.max(0,Math.min(b.x+b.w,p.bbox.x+p.bbox.w)-Math.max(b.x,p.bbox.x));
+      const iy=Math.max(0,Math.min(b.y+b.h,p.bbox.y+p.bbox.h)-Math.max(b.y,p.bbox.y));
+      const iou=(ix*iy)/(b.w*b.h+p.bbox.w*p.bbox.h-ix*iy);
+      if(iou>best){best=iou;match=p;}
+    }
+    if(match&&best>0.4){
+      used.add(match.id);
+      return{id:match.id,bbox:b,selected:match.selected,manual:false,alpha:null};
+    }
+    return{id:S.nextId++,bbox:b,selected:true,manual:false,alpha:null};
+  });
+  for(const m of manual)S.blocks.push(m);
+  drawSheet();renderBlockChips();
+  if(S.blocks.length===0)$("rescueBox").open=true;
+}
+/* extract one block's ink alpha at sheet resolution */
+function extractBlock(block){
+  const sig=S.sheetVer+"|"+S.thresh+"|e"+S.eraseVer+"|"+Math.round(block.bbox.x)+","+Math.round(block.bbox.y)+","+Math.round(block.bbox.w)+","+Math.round(block.bbox.h);
+  if(block.alpha&&block.sig===sig)return block.alpha;
+  const sheet=S.sheet,sw=sheet.width,sh=sheet.height,u=sw/4032;
+  const pad=Math.round(40*u)+8;
+  const x0=clamp(Math.floor(block.bbox.x-pad),0,sw-1),y0=clamp(Math.floor(block.bbox.y-pad),0,sh-1);
+  const x1=clamp(Math.ceil(block.bbox.x+block.bbox.w+pad),x0+1,sw),y1=clamp(Math.ceil(block.bbox.y+block.bbox.h+pad),y0+1,sh);
+  const cw=x1-x0,ch=y1-y0;
+  const crop=mkCanvas(cw,ch);
+  crop.getContext("2d").drawImage(sheet,x0,y0,cw,ch,0,0,cw,ch);
+  const gray=grayOf(crop);
+  /* alpha from the shadow-normalized score, so no shadow edge is left
+     attached to the strokes */
+  const score=inkScore(gray,cw,ch,Math.max(3,21*u));
+  const st=S.thresh*1.5,lo=st*0.65,hi=st*2.0;
+  let alpha=new Float32Array(cw*ch);
+  for(let i=0;i<alpha.length;i++)alpha[i]=clamp((score[i]-lo)/(hi-lo),0,1);
+  applyErased(alpha,cw,ch,x0,y0,1,1);
+  /* mask out non-paper (desk) when the crop clearly contains paper */
+  const pm=paperMask(gray,cw,ch);
+  if(pm.count>cw*ch*0.3){
+    const pd=distToZero(pm.paper,cw,ch),er=Math.max(1,Math.round(3*u));
+    for(let i=0;i<alpha.length;i++)if(pd[i]<=er)alpha[i]=0;
+  }
+  /* dust removal: keep dakuten and !? dots near ink, drop isolated specks
+     together with their soft halo */
+  const mask=new Uint8Array(cw*ch);
+  for(let i=0;i<mask.length;i++)mask[i]=alpha[i]>0.35?1:0;
+  const kept=pruneSmall(mask,cw,ch,Math.max(6,36*u*u),90*u,Math.max(3,8*u*u));
+  const removedInv=new Uint8Array(cw*ch);
+  let hasRemoved=false;
+  for(let i=0;i<removedInv.length;i++){
+    const removed=mask[i]&&!kept[i];
+    if(removed)hasRemoved=true;
+    removedInv[i]=removed?0:1;
+  }
+  if(hasRemoved){
+    const rd=distToZero(removedInv,cw,ch),halo=Math.round(4*u)+1;
+    for(let i=0;i<alpha.length;i++)if(rd[i]<=halo)alpha[i]=0;
+  }
+  /* trim */
+  let tx0=cw,ty0=ch,tx1=-1,ty1=-1;
+  for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)if(alpha[y*cw+x]>0.25){
+    if(x<tx0)tx0=x;if(x>tx1)tx1=x;if(y<ty0)ty0=y;if(y>ty1)ty1=y;}
+  if(tx1<0){tx0=0;ty0=0;tx1=cw-1;ty1=ch-1;}
+  const tp=Math.round(24*u)+4;
+  tx0=Math.max(0,tx0-tp);ty0=Math.max(0,ty0-tp);
+  tx1=Math.min(cw-1,tx1+tp);ty1=Math.min(ch-1,ty1+tp);
+  const tw=tx1-tx0+1,th=ty1-ty0+1;
+  const out=new Uint8Array(tw*th);
+  for(let y=0;y<th;y++)for(let x=0;x<tw;x++)
+    out[y*tw+x]=Math.round(alpha[(ty0+y)*cw+(tx0+x)]*255);
+  const ac=mkCanvas(tw,th),actx=ac.getContext("2d");
+  const id=actx.createImageData(tw,th);
+  for(let i=0,p=0;i<out.length;i++,p+=4){id.data[p]=id.data[p+1]=id.data[p+2]=0;id.data[p+3]=out[i];}
+  actx.putImageData(id,0,0);
+  block.alpha={data:out,w:tw,h:th,canvas:ac};
+  block.sig=sig;block.cache={};
+  return block.alpha;
+}
+/* render a styled block. targetW = content width px (without padding).
+   Returns {canvas, contentW} where contentW is the ink bbox width in canvas px. */
+function renderBlock(block,style,targetW){
+  const a=extractBlock(block);
+  const key=JSON.stringify(style)+"|"+Math.round(targetW);
+  if(block.cache&&block.cache[key])return block.cache[key];
+  const scale=targetW/a.w;
+  const pad=Math.ceil(((style.outlineOn?style.outlineW:0)+style.thick+(style.shadow?30:8))*scale)+4;
+  const W=Math.ceil(a.w*scale)+pad*2,H=Math.ceil(a.h*scale)+pad*2;
+  const tmp=mkCanvas(W,H),tctx=tmp.getContext("2d");
+  tctx.imageSmoothingEnabled=true;tctx.imageSmoothingQuality="high";
+  tctx.drawImage(a.canvas,pad,pad,a.w*scale,a.h*scale);
+  const td=tctx.getImageData(0,0,W,H).data;
+  const alpha=new Float32Array(W*H);
+  for(let i=0,p=3;i<alpha.length;i++,p+=4)alpha[i]=td[p]/255;
+  const inkA=dilateAlpha(alpha,W,H,style.thick*scale);
+  let fillA=null;
+  if(style.fillOn){
+    const closedSrc=dilateAlpha(alpha,W,H,18*scale);
+    const closed=new Uint8Array(W*H);
+    for(let i=0;i<closed.length;i++)closed[i]=closedSrc[i]>0.4?1:0;
+    const filled=fillHoles(closed,W,H);
+    const distIn=distToZero(filled,W,H);
+    fillA=new Float32Array(W*H);
+    for(let i=0;i<fillA.length;i++)fillA[i]=clamp(distIn[i]-15*scale,0,1);
+    fillA=boxBlur(fillA,W,H,Math.max(1,Math.round(scale)));
+  }
+  let outlineA=null;
+  if(style.outlineOn){
+    const base=fillA?dilateAlpha(fillA,W,H,style.thick*scale):inkA;
+    outlineA=dilateAlpha(base,W,H,style.outlineW*scale);
+  }
+  const out=mkCanvas(W,H),octx=out.getContext("2d");
+  const id=octx.createImageData(W,H),px=id.data;
+  const layers=[];
+  if(style.shadow){
+    const src=outlineA||fillA||dilateAlpha(inkA,W,H,4*scale);
+    const sh=boxBlur(boxBlur(src,W,H,Math.max(1,Math.round(6*scale))),W,H,Math.max(1,Math.round(6*scale)));
+    layers.push({a:sh,rgb:[0,0,0],mul:0.35,dx:Math.round(9*scale),dy:Math.round(13*scale)});
+  }
+  if(fillA)layers.push({a:fillA,rgb:hexRgb(style.fill),mul:1,dx:0,dy:0});
+  if(outlineA)layers.push({a:outlineA,rgb:hexRgb(style.outline),mul:1,dx:0,dy:0});
+  layers.push({a:inkA,rgb:hexRgb(style.ink),mul:1,dx:0,dy:0});
+  for(const L of layers){
+    const[r,g,b]=L.rgb;
+    for(let y=0;y<H;y++){
+      const sy=y-L.dy;if(sy<0||sy>=H)continue;
+      for(let x=0;x<W;x++){
+        const sx=x-L.dx;if(sx<0||sx>=W)continue;
+        const sa=L.a[sy*W+sx]*L.mul;
+        if(sa<=0.003)continue;
+        const p=(y*W+x)*4,da=px[p+3]/255,oa=sa+da*(1-sa);
+        if(oa<=0)continue;
+        px[p]=(r*sa+px[p]*da*(1-sa))/oa;
+        px[p+1]=(g*sa+px[p+1]*da*(1-sa))/oa;
+        px[p+2]=(b*sa+px[p+2]*da*(1-sa))/oa;
+        px[p+3]=oa*255;
+      }
+    }
+  }
+  octx.putImageData(id,0,0);
+  const res={canvas:out,contentW:a.w*scale,contentH:a.h*scale};
+  if(!block.cache)block.cache={};
+  const keys=Object.keys(block.cache);
+  if(keys.length>24)delete block.cache[keys[0]];
+  block.cache[key]=res;
+  return res;
+}
+</script>
+<script>
+"use strict";
+/* ============ file loading ============ */
+async function loadImageFile(file,maxEdge){
+  let bmp=null;
+  try{bmp=await createImageBitmap(file,{imageOrientation:"from-image"});}
+  catch(e){
+    bmp=await new Promise((res,rej)=>{
+      const img=new Image(),url=URL.createObjectURL(file);
+      img.onload=()=>{URL.revokeObjectURL(url);res(img);};
+      img.onerror=rej;img.src=url;
+    });
+  }
+  const iw=bmp.width,ih=bmp.height,k=Math.min(1,maxEdge/Math.max(iw,ih));
+  const c=mkCanvas(iw*k,ih*k);
+  const ctx=c.getContext("2d");
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.drawImage(bmp,0,0,c.width,c.height);
+  if(bmp.close)bmp.close();
+  return c;
+}
+function rotate90(canvas,dir){
+  const c=mkCanvas(canvas.height,canvas.width),ctx=c.getContext("2d");
+  ctx.translate(c.width/2,c.height/2);ctx.rotate((dir||1)*Math.PI/2);
+  ctx.drawImage(canvas,-canvas.width/2,-canvas.height/2);
+  return c;
+}
+
+/* ============ step navigation ============ */
+function gotoStep(n){
+  S.step=n;
+  for(let i=1;i<=4;i++)$("panel"+i).classList.toggle("on",i===n);
+  document.querySelectorAll(".stepbtn").forEach(b=>{
+    const s=+b.dataset.step;
+    b.classList.toggle("on",s===n);
+    b.classList.toggle("done",s<n);
+    b.disabled=s>1&&!S.sheet||(s>1&&selectedBlocks().length===0);
+  });
+  if(n===2)drawBgPreview();
+  if(n===3)enterEditor();
+  if(n===4)enterExport();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+document.querySelectorAll(".stepbtn").forEach(b=>b.addEventListener("click",()=>gotoStep(+b.dataset.step)));
+document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>gotoStep(+b.dataset.goto)));
+
+/* ============ step 1: sheet ============ */
+$("btnPickSheet").addEventListener("click",()=>$("fileSheet").click());
+$("btnCamSheet").addEventListener("click",()=>$("fileSheetCam").click());
+async function onSheetFile(file){
+  if(!file)return;
+  toast("写真を読み込んでいます…");
+  try{
+    S.sheet=await loadImageFile(file,3000);
+    S.sheetVer++;S.blocks=[];S.layers=[];S.layersSig="";S.history=[];
+    S.erased=[];S.eraseVer++;S.eraseMode=false;S.manualMode=false;
+    $("btnManual").setAttribute("aria-pressed","false");
+    $("manualHint").classList.add("hidden");
+    $("sheetEmpty").classList.add("hidden");
+    $("goalBox").classList.add("hidden");
+    $("sheetTips").classList.add("hidden");
+    $("sheetCanvas").classList.remove("hidden");
+    $("sheetControls").classList.remove("hidden");
+    detectBlocks();
+    const n=S.blocks.length;
+    toast(n>0?n+"個の塊が見つかりました":"塊が見つかりませんでした");
+    gotoStep(1);
+  }catch(e){toast("写真を読み込めませんでした");}
+}
+$("fileSheet").addEventListener("change",e=>{onSheetFile(e.target.files[0]);e.target.value="";});
+$("fileSheetCam").addEventListener("change",e=>{onSheetFile(e.target.files[0]);e.target.value="";});
+function rotateSheet(dir){
+  if(!S.sheet)return;
+  S.sheet=rotate90(S.sheet,dir);S.sheetVer++;
+  S.blocks=[];S.erased=[];S.eraseVer++;
+  detectBlocks();
+  toast(S.blocks.length>0?S.blocks.length+"個の塊が見つかりました":"塊が見つかりませんでした");
+}
+$("btnRotateSheetL").addEventListener("click",()=>rotateSheet(-1));
+$("btnRotateSheetR").addEventListener("click",()=>rotateSheet(1));
+$("btnRedetect").addEventListener("click",()=>detectBlocks());
+let threshTimer=0;
+$("threshRange").addEventListener("input",e=>{
+  S.thresh=+e.target.value;
+  $("threshVal").textContent=S.thresh<28?"薄めも拾う":(S.thresh>42?"濃い字だけ":"ふつう");
+  clearTimeout(threshTimer);
+  threshTimer=setTimeout(()=>detectBlocks(),280);
+});
+$("btnManual").addEventListener("click",()=>{
+  S.manualMode=!S.manualMode;
+  if(S.manualMode)S.eraseMode=false;
+  $("btnManual").setAttribute("aria-pressed",S.manualMode);
+  $("manualHint").classList.toggle("hidden",!S.manualMode);
+  updateEraseUI();
+});
+/* manual noise removal: tap a speck, erase just that ink component.
+   A tap on a phone lands within a few display px, which is tens of sheet
+   px, and a speck inside a kana sits close to its strokes, so among the
+   components near the tap the small (erasable) ones win over letter
+   strokes. Letter-sized components are never erased. */
+function updateEraseUI(){
+  $("btnErase").setAttribute("aria-pressed",S.eraseMode);
+  $("eraseHint").classList.toggle("hidden",!S.eraseMode);
+  const undo=$("btnEraseUndo");
+  undo.disabled=S.erased.length===0;
+  undo.textContent="消したのを1つ戻す"+(S.erased.length?"（"+S.erased.length+"）":"");
+}
+$("btnErase").addEventListener("click",()=>{
+  S.eraseMode=!S.eraseMode;
+  if(S.eraseMode){
+    S.manualMode=false;
+    $("btnManual").setAttribute("aria-pressed","false");
+    $("manualHint").classList.add("hidden");
+  }
+  updateEraseUI();
+});
+$("btnEraseUndo").addEventListener("click",()=>{
+  if(!S.erased.length)return;
+  S.erased.pop();S.eraseVer++;
+  detectBlocks();updateEraseUI();
+  toast("消したノイズを1つ戻しました");
+});
+function eraseAt(p){
+  const sheet=S.sheet,sw=sheet.width,sh=sheet.height,u=sw/4032;
+  for(const e of S.erased){
+    const sx=Math.floor(p.x)-e.x,sy=Math.floor(p.y)-e.y;
+    if(sx>=0&&sx<e.w&&sy>=0&&sy<e.h&&e.mask[sy*e.w+sx]){
+      toast("そこはもう消してあります");return;
+    }
+  }
+  const half=Math.round(Math.max(240,sw*0.09));
+  const x0=clamp(Math.round(p.x-half),0,sw-1),y0=clamp(Math.round(p.y-half),0,sh-1);
+  const x1=clamp(Math.round(p.x+half),x0+1,sw),y1=clamp(Math.round(p.y+half),y0+1,sh);
+  const cw=x1-x0,ch=y1-y0;
+  const crop=mkCanvas(cw,ch);
+  crop.getContext("2d").drawImage(sheet,x0,y0,cw,ch,0,0,cw,ch);
+  const score=inkScore(grayOf(crop),cw,ch,Math.max(3,21*u));
+  const mask=new Uint8Array(cw*ch);
+  for(let i=0;i<mask.length;i++)mask[i]=score[i]>S.thresh*1.5?1:0;
+  applyErased(mask,cw,ch,x0,y0,1,1);
+  const lc=labelComponents(mask,cw,ch);
+  const tx=clamp(Math.round(p.x-x0),0,cw-1),ty=clamp(Math.round(p.y-y0),0,ch-1);
+  /* a single kana stroke is itself a small component, so "small" is judged
+     against the line height of the detected blocks, not the photo size */
+  const hs=S.blocks.map(b=>b.bbox.h).sort((a,b)=>a-b);
+  const lineH=hs.length?hs[hs.length>>1]:sw*0.05;
+  const maxDim=clamp(lineH*0.38,30,sw*0.06);
+  const maxArea=clamp(0.012*lineH*lineH,90,2600*u*u);
+  const erasable=id=>{
+    const b=lc.boxes[id],bw=b.x1-b.x0+1,bh=b.y1-b.y0+1,area=lc.sizes[id];
+    if(bw<=maxDim&&bh<=maxDim&&area<=maxArea)return true;
+    /* a hair or scratch: long but very thin and light */
+    return Math.min(bw,bh)<=Math.max(6,lineH*0.06)
+      &&Math.max(bw,bh)<=lineH*1.2&&area<=maxArea*1.5;
+  };
+  const R=Math.max(48,sw*0.02),near=new Map();
+  for(let y=Math.max(0,ty-R);y<=Math.min(ch-1,ty+R);y++)
+    for(let x=Math.max(0,tx-R);x<=Math.min(cw-1,tx+R);x++){
+      const id=lc.lab[y*cw+x];if(!id)continue;
+      const d=Math.hypot(x-tx,y-ty);
+      if(d<=R&&(!near.has(id)||d<near.get(id)))near.set(id,d);
+    }
+  let pick=0,pickDist=Infinity;
+  for(const[id,d]of near)
+    if(erasable(id)&&d<pickDist){pick=id;pickDist=d;}
+  const tapId=lc.lab[ty*cw+tx];
+  if(!pick||(tapId&&!erasable(tapId)&&pickDist>Math.max(28,sw*0.01))){
+    toast(near.size
+      ?"文字っぽいので消しませんでした。小さい点や汚れだけ消せます"
+      :"そこに点が見つかりませんでした。点の上をタップしてください");
+    return;
+  }
+  const b=lc.boxes[pick],pad=Math.round(4*u)+2;
+  const ex0=Math.max(0,x0+b.x0-pad),ey0=Math.max(0,y0+b.y0-pad);
+  const ex1=Math.min(sw,x0+b.x1+1+pad),ey1=Math.min(sh,y0+b.y1+1+pad);
+  const ew=ex1-ex0,eh=ey1-ey0;
+  const inv=new Uint8Array(ew*eh).fill(1);
+  for(let y=b.y0;y<=b.y1;y++)
+    for(let x=b.x0;x<=b.x1;x++)
+      if(lc.lab[y*cw+x]===pick)inv[(y0+y-ey0)*ew+(x0+x-ex0)]=0;
+  const dist=distToZero(inv,ew,eh),dilated=new Uint8Array(ew*eh);
+  for(let i=0;i<dilated.length;i++)dilated[i]=dist[i]<=pad?1:0;
+  S.erased.push({x:ex0,y:ey0,w:ew,h:eh,mask:dilated});
+  S.eraseVer++;
+  detectBlocks();updateEraseUI();
+  toast("ノイズを消しました");
+}
+function drawSheet(manualRect){
+  const cv=$("sheetCanvas");
+  if(!S.sheet)return;
+  const stageW=$("sheetStage").clientWidth||600;
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const dispW=Math.min(stageW,900),dispH=dispW*S.sheet.height/S.sheet.width;
+  cv.width=Math.round(dispW*dpr);cv.height=Math.round(dispH*dpr);
+  cv.style.aspectRatio=S.sheet.width+" / "+S.sheet.height;
+  const ctx=cv.getContext("2d"),k=cv.width/S.sheet.width;
+  ctx.drawImage(S.sheet,0,0,cv.width,cv.height);
+  /* erased specks are still in the photo, so mark where they were removed */
+  for(const e of S.erased){
+    const cx=(e.x+e.w/2)*k,cy=(e.y+e.h/2)*k;
+    const w=Math.max(e.w*k,17*dpr),h=Math.max(e.h*k,17*dpr);
+    ctx.fillStyle="rgba(255,255,255,.85)";
+    ctx.fillRect(cx-w/2,cy-h/2,w,h);
+    ctx.strokeStyle="#ff5c48";ctx.lineWidth=2*dpr;ctx.lineCap="round";
+    const m=3.5*dpr;
+    ctx.beginPath();
+    ctx.moveTo(cx-w/2+m,cy-h/2+m);ctx.lineTo(cx+w/2-m,cy+h/2-m);
+    ctx.moveTo(cx+w/2-m,cy-h/2+m);ctx.lineTo(cx-w/2+m,cy+h/2-m);
+    ctx.stroke();
+  }
+  S.blocks.forEach((b,i)=>{
+    const x=b.bbox.x*k,y=b.bbox.y*k,w=b.bbox.w*k,h=b.bbox.h*k;
+    ctx.lineWidth=Math.max(2,2.2*dpr);
+    ctx.strokeStyle=b.selected?"#ff5c48":"rgba(120,130,145,.9)";
+    ctx.setLineDash(b.selected?[]:[7*dpr,6*dpr]);
+    ctx.strokeRect(x,y,w,h);
+    ctx.setLineDash([]);
+    const r=13*dpr,cx=x+r*0.4,cy=y+r*0.4;
+    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
+    ctx.fillStyle=b.selected?"#ff5c48":"rgba(90,100,115,.92)";ctx.fill();
+    ctx.lineWidth=2*dpr;ctx.strokeStyle="#fff";ctx.stroke();
+    ctx.fillStyle="#fff";ctx.font="700 "+(15*dpr)+"px 'Noto Sans JP',sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(String(i+1),cx,cy+1);
+  });
+  if(manualRect){
+    ctx.lineWidth=2.5*dpr;ctx.strokeStyle="#2a7fff";ctx.setLineDash([8*dpr,5*dpr]);
+    ctx.strokeRect(manualRect.x*k,manualRect.y*k,manualRect.w*k,manualRect.h*k);
+    ctx.setLineDash([]);
+  }
+}
+function renderBlockChips(){
+  const box=$("blockChips");box.innerHTML="";
+  S.blocks.forEach((b,i)=>{
+    const c=document.createElement("button");
+    c.className="chip";c.setAttribute("aria-pressed",b.selected);
+    c.innerHTML='<span class="dot"></span>塊'+(i+1)+(b.manual?"（手動）":"");
+    c.addEventListener("click",()=>{b.selected=!b.selected;drawSheet();renderBlockChips();});
+    box.appendChild(c);
+  });
+  const n=selectedBlocks().length;
+  $("detectStatus").innerHTML=S.blocks.length===0
+    ?'塊が見つかりませんでした。<span class="sub">下の「うまく抜けないとき」で濃さを変えるか、手で囲んで追加してください。</span>'
+    :S.blocks.length+"個の塊が見つかりました。"+'<span class="sub">使うもの '+n+"個（タップで切り替え）</span>";
+  $("toStep2").disabled=n===0;
+  document.querySelectorAll(".stepbtn").forEach(b=>{
+    if(+b.dataset.step>1)b.disabled=n===0;
+  });
+  updateEraseUI();
+}
+$("toStep2").addEventListener("click",()=>gotoStep(2));
+/* sheet pointer: tap toggle / manual rect */
+(function(){
+  const cv=$("sheetCanvas");let drag=null;
+  function toSheet(e){
+    const r=cv.getBoundingClientRect();
+    return{x:(e.clientX-r.left)/r.width*S.sheet.width,
+           y:(e.clientY-r.top)/r.height*S.sheet.height};
+  }
+  cv.addEventListener("pointerdown",e=>{
+    if(!S.sheet)return;
+    cv.setPointerCapture(e.pointerId);
+    drag={start:toSheet(e),cur:toSheet(e),moved:false};
+  });
+  cv.addEventListener("pointermove",e=>{
+    if(!drag)return;
+    drag.cur=toSheet(e);
+    if(Math.abs(drag.cur.x-drag.start.x)+Math.abs(drag.cur.y-drag.start.y)>12)drag.moved=true;
+    if(S.manualMode&&drag.moved){
+      drawSheet({x:Math.min(drag.start.x,drag.cur.x),y:Math.min(drag.start.y,drag.cur.y),
+        w:Math.abs(drag.cur.x-drag.start.x),h:Math.abs(drag.cur.y-drag.start.y)});
+    }
+  });
+  cv.addEventListener("pointerup",e=>{
+    if(!drag)return;
+    const d=drag;drag=null;
+    if(S.eraseMode){
+      if(!d.moved)eraseAt(d.start);
+      return;
+    }
+    if(S.manualMode){
+      const rect={x:Math.min(d.start.x,d.cur.x),y:Math.min(d.start.y,d.cur.y),
+        w:Math.abs(d.cur.x-d.start.x),h:Math.abs(d.cur.y-d.start.y)};
+      if(rect.w>30&&rect.h>30){
+        S.blocks.push({id:S.nextId++,bbox:rect,selected:true,manual:true,alpha:null});
+        toast("塊"+S.blocks.length+"を追加しました");
+      }
+      drawSheet();renderBlockChips();
+      return;
+    }
+    if(d.moved)return;
+    const p=d.start;
+    let hit=null,hitArea=Infinity;
+    for(const b of S.blocks){
+      if(p.x>=b.bbox.x-14&&p.x<=b.bbox.x+b.bbox.w+14&&p.y>=b.bbox.y-14&&p.y<=b.bbox.y+b.bbox.h+14){
+        const area=b.bbox.w*b.bbox.h;
+        if(area<hitArea){hitArea=area;hit=b;}
+      }
+    }
+    if(hit){hit.selected=!hit.selected;drawSheet();renderBlockChips();}
+  });
+  cv.addEventListener("pointercancel",()=>{drag=null;drawSheet();});
+})();
+
+/* ============ step 2: background ============ */
+function buildSwatches(el,colors,get,set){
+  el.innerHTML="";
+  colors.forEach(col=>{
+    const b=document.createElement("button");
+    b.className="sw";b.style.background=col;b.title=col;
+    b.setAttribute("aria-pressed",get()===col);
+    b.setAttribute("aria-label","色 "+col);
+    b.addEventListener("click",()=>{set(col);refreshSwatches(el,get);});
+    el.appendChild(b);
+  });
+  const wrap=document.createElement("button");
+  wrap.className="sw custom";wrap.title="自由な色";wrap.setAttribute("aria-label","自由な色を選ぶ");
+  const inp=document.createElement("input");
+  inp.type="color";inp.value=get();
+  inp.addEventListener("input",()=>{set(inp.value);refreshSwatches(el,get);});
+  wrap.appendChild(inp);el.appendChild(wrap);
+  el._get=get;
+}
+function refreshSwatches(el,get){
+  const cur=get();
+  [...el.children].forEach((b,i)=>{
+    if(b.classList.contains("custom")){
+      b.setAttribute("aria-pressed","false");
+      const inp=b.querySelector("input");if(inp&&inp.value!==cur)inp.value=cur;
+    }else{
+      b.setAttribute("aria-pressed",b.title===cur);
+    }
+  });
+}
+(function buildRatioChips(){
+  const box=$("ratioChips");
+  RATIOS.forEach(r=>{
+    const c=document.createElement("button");
+    c.className="chip";c.textContent=r.label;
+    c.setAttribute("aria-pressed",S.ratio===r.id);
+    c.addEventListener("click",()=>{
+      S.ratio=r.id;
+      [...box.children].forEach((x,i)=>x.setAttribute("aria-pressed",RATIOS[i].id===r.id));
+      drawBgPreview();
+    });
+    box.appendChild(c);
+  });
+})();
+document.querySelectorAll("#bgSeg button").forEach(b=>{
+  b.addEventListener("click",()=>{
+    S.bg.type=b.dataset.bg;
+    document.querySelectorAll("#bgSeg button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+    $("bgImageBox").classList.toggle("hidden",S.bg.type!=="image");
+    $("bgSolidBox").classList.toggle("hidden",S.bg.type!=="solid");
+    $("bgTransHint").classList.toggle("hidden",S.bg.type!=="transparent");
+    drawBgPreview();
+  });
+});
+buildSwatches($("bgSwatches"),BG_COLORS,()=>S.bg.color,v=>{S.bg.color=v;drawBgPreview();});
+$("btnPickBg").addEventListener("click",()=>$("fileBg").click());
+$("fileBg").addEventListener("change",async e=>{
+  const f=e.target.files[0];e.target.value="";
+  if(!f)return;
+  try{
+    S.bg.img=await loadImageFile(f,3000);
+    S.bg.offX=0;S.bg.offY=0;S.bg.zoom=1;$("bgZoom").value=100;$("bgZoomVal").textContent="100%";
+    $("btnRotateBgL").classList.remove("hidden");
+    $("btnRotateBgR").classList.remove("hidden");
+    drawBgPreview();
+  }catch(err){toast("写真を読み込めませんでした");}
+});
+function rotateBg(dir){
+  if(!S.bg.img)return;
+  S.bg.img=rotate90(S.bg.img,dir);S.bg.offX=0;S.bg.offY=0;drawBgPreview();
+}
+$("btnRotateBgL").addEventListener("click",()=>rotateBg(-1));
+$("btnRotateBgR").addEventListener("click",()=>rotateBg(1));
+$("bgZoom").addEventListener("input",e=>{
+  S.bg.zoom=+e.target.value/100;
+  $("bgZoomVal").textContent=e.target.value+"%";
+  drawBgPreview();
+});
+function drawBg(ctx,W,H){
+  if(S.bg.type==="transparent"){ctx.clearRect(0,0,W,H);return;}
+  if(S.bg.type==="solid"||!S.bg.img){
+    ctx.fillStyle=S.bg.type==="solid"?S.bg.color:"#223140";
+    ctx.fillRect(0,0,W,H);return;
+  }
+  const img=S.bg.img;
+  const scale=Math.max(W/img.width,H/img.height)*S.bg.zoom;
+  const dw=img.width*scale,dh=img.height*scale;
+  const maxX=Math.max(0,(dw-W)/2),maxY=Math.max(0,(dh-H)/2);
+  const x=(W-dw)/2+S.bg.offX*maxX,y=(H-dh)/2+S.bg.offY*maxY;
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.drawImage(img,x,y,dw,dh);
+}
+function drawChecker(ctx,W,H,cell){
+  ctx.fillStyle="#f4f6f9";ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="#cfd6df";
+  for(let y=0;y<H/cell;y++)for(let x=0;x<W/cell;x++)
+    if((x+y)%2)ctx.fillRect(x*cell,y*cell,cell,cell);
+}
+function drawBgPreview(){
+  const cv=$("bgCanvas"),ds=designSize();
+  const stageW=cv.parentElement.clientWidth||600;
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  let dispW=Math.min(stageW,760),dispH=dispW*ds.h/ds.w;
+  if(dispH>560){dispH=560;dispW=dispH*ds.w/ds.h;}
+  cv.width=Math.round(dispW*dpr);cv.height=Math.round(dispH*dpr);
+  cv.style.width=dispW+"px";cv.style.margin="0 auto";
+  const ctx=cv.getContext("2d");
+  if(S.bg.type==="transparent")drawChecker(ctx,cv.width,cv.height,18*dpr);
+  else drawBg(ctx,cv.width,cv.height);
+  if(S.bg.type==="image"&&!S.bg.img){
+    ctx.fillStyle="rgba(255,255,255,.85)";
+    ctx.font="700 "+(15*dpr)+"px 'Noto Sans JP',sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("背景の写真を選んでください",cv.width/2,cv.height/2);
+  }
+  $("bgSizeLabel").textContent="書き出しサイズ："+ds.w+" × "+ds.h+" px";
+}
+(function(){
+  const cv=$("bgCanvas");let drag=null;
+  cv.addEventListener("pointerdown",e=>{
+    if(S.bg.type!=="image"||!S.bg.img)return;
+    cv.setPointerCapture(e.pointerId);
+    drag={x:e.clientX,y:e.clientY,offX:S.bg.offX,offY:S.bg.offY};
+  });
+  cv.addEventListener("pointermove",e=>{
+    if(!drag)return;
+    const ds=designSize(),img=S.bg.img;
+    const scale=Math.max(ds.w/img.width,ds.h/img.height)*S.bg.zoom;
+    const maxX=Math.max(0,(img.width*scale-ds.w)/2),maxY=Math.max(0,(img.height*scale-ds.h)/2);
+    const rect=cv.getBoundingClientRect(),k=ds.w/rect.width;
+    if(maxX>0)S.bg.offX=clamp(drag.offX+(e.clientX-drag.x)*k/maxX,-1,1);
+    if(maxY>0)S.bg.offY=clamp(drag.offY+(e.clientY-drag.y)*k/maxY,-1,1);
+    drawBgPreview();
+  });
+  cv.addEventListener("pointerup",()=>drag=null);
+  cv.addEventListener("pointercancel",()=>drag=null);
+})();
+$("toStep3").addEventListener("click",()=>gotoStep(3));
+</script>
+<script>
+"use strict";
+/* ============ step 3: editor ============ */
+function blockById(id){return S.blocks.find(b=>b.id===id);}
+function selLayer(){return S.layers.find(l=>l.id===S.selId)||null;}
+function isClosedShape(block){
+  const a=extractBlock(block);
+  if(block._closedSig===block.sig)return block._closed;
+  /* mirror the fill pipeline at small scale: dilate to close outline gaps,
+     then measure how much enclosed interior appears */
+  const tw=Math.min(240,a.w),scale=tw/a.w,th=Math.max(1,Math.round(a.h*scale));
+  const tc=mkCanvas(tw,th),tctx=tc.getContext("2d");
+  tctx.imageSmoothingEnabled=true;
+  tctx.drawImage(a.canvas,0,0,tw,th);
+  const td=tctx.getImageData(0,0,tw,th).data;
+  const alpha=new Float32Array(tw*th);
+  for(let i=0,p=3;i<alpha.length;i++,p+=4)alpha[i]=td[p]/255;
+  const grown=dilateAlpha(alpha,tw,th,clamp(18*scale,2,9));
+  const mask=new Uint8Array(tw*th);
+  for(let i=0;i<mask.length;i++)mask[i]=grown[i]>0.4?1:0;
+  const filled=fillHoles(mask,tw,th);
+  let holes=0;
+  for(let i=0;i<mask.length;i++)if(filled[i]&&!mask[i])holes++;
+  block._closed=holes>0.2*tw*th;
+  block._closedSig=block.sig;
+  return block._closed;
+}
+function defaultStyleFor(block,index){
+  if(isClosedShape(block))return Object.assign({},PRESETS[5]);
+  return Object.assign({},PRESETS[[0,2,3,1][index%4]]);
+}
+function buildLayers(){
+  const blocks=selectedBlocks(),ds=designSize();
+  S.layers=[];S.history=[];
+  const items=blocks.map((b,i)=>{
+    const a=extractBlock(b);
+    let wFrac=i===0?0.64:0.42;
+    const maxByH=0.6*ds.h/ds.w*a.w/a.h;
+    wFrac=Math.min(wFrac,maxByH,0.92);
+    return{block:b,wFrac,hFrac:wFrac*ds.w*a.h/a.w/ds.h,style:defaultStyleFor(b,i)};
+  });
+  /* shelf packing, rows centered; shrink everything if it overflows */
+  function pack(){
+    const rows=[];let row=[],rowW=0;
+    for(const it of items){
+      if(row.length&&rowW+it.wFrac>0.96){rows.push(row);row=[];rowW=0;}
+      row.push(it);rowW+=it.wFrac+0.03;
+    }
+    if(row.length)rows.push(row);
+    const totalH=rows.reduce((s,r)=>s+Math.max(...r.map(i=>i.hFrac))+0.04,-0.04);
+    return{rows,totalH};
+  }
+  let{rows,totalH}=pack();
+  if(totalH>0.94){
+    const k=0.94/totalH;
+    for(const it of items){it.wFrac*=k;it.hFrac*=k;}
+    ({rows,totalH}=pack());
+  }
+  let y=Math.max(0.03,(1-totalH)/2);
+  for(const r of rows){
+    const rw=r.reduce((s,i)=>s+i.wFrac,0)+0.03*(r.length-1);
+    const rh=Math.max(...r.map(i=>i.hFrac));
+    let x=(1-rw)/2;
+    for(const it of r){
+      S.layers.push({id:S.nextId++,blockId:it.block.id,
+        cx:x+it.wFrac/2,cy:y+rh/2,wFrac:it.wFrac,rot:0,style:it.style});
+      x+=it.wFrac+0.03;
+    }
+    y+=rh+0.04;
+  }
+  S.selId=S.layers.length?S.layers[0].id:null;
+  S.layersSig=blocks.map(b=>b.id).join(",");
+}
+function enterEditor(){
+  const sig=selectedBlocks().map(b=>b.id).join(",");
+  if(sig!==S.layersSig||S.layers.length===0)buildLayers();
+  if(!S.layers.length)setEditTab("place");
+  buildTray();syncPanel();drawEditor();
+}
+function layerGeom(layer,W,H){
+  const a=extractBlock(blockById(layer.blockId));
+  const w=layer.wFrac*W,h=w*a.h/a.w;
+  return{cx:layer.cx*W,cy:layer.cy*H,w,h,rot:layer.rot*Math.PI/180};
+}
+function renderDesign(ctx,W,H,checker){
+  if(S.bg.type==="transparent"){
+    if(checker)drawChecker(ctx,W,H,Math.max(10,W/48));
+    else ctx.clearRect(0,0,W,H);
+  }else drawBg(ctx,W,H);
+  for(const layer of S.layers){
+    const block=blockById(layer.blockId);
+    if(!block)continue;
+    const g=layerGeom(layer,W,H);
+    const res=renderBlock(block,layer.style,Math.max(24,g.w));
+    const dw=res.canvas.width*(g.w/res.contentW),dh=res.canvas.height*(g.h/res.contentH);
+    ctx.save();
+    ctx.translate(g.cx,g.cy);ctx.rotate(g.rot);
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+    ctx.drawImage(res.canvas,-dw/2,-dh/2,dw,dh);
+    ctx.restore();
+  }
+}
+let guides={v:[],h:[]};
+function drawEditor(){
+  const cv=$("editCanvas"),ds=designSize();
+  const stageW=cv.parentElement.clientWidth||600;
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  let dispW=Math.min(stageW,860),dispH=dispW*ds.h/ds.w;
+  const maxH=Math.min(620,window.innerHeight*0.66);
+  if(dispH>maxH){dispH=maxH;dispW=dispH*ds.w/ds.h;}
+  cv.width=Math.round(dispW*dpr);cv.height=Math.round(dispH*dpr);
+  cv.style.width=dispW+"px";cv.style.margin="0 auto";
+  const ctx=cv.getContext("2d");
+  renderDesign(ctx,cv.width,cv.height,true);
+  const k=cv.width/ds.w;
+  ctx.strokeStyle="#ff5c48";ctx.lineWidth=1.6*dpr;ctx.setLineDash([6*dpr,5*dpr]);
+  for(const gx of guides.v){ctx.beginPath();ctx.moveTo(gx*k,0);ctx.lineTo(gx*k,cv.height);ctx.stroke();}
+  for(const gy of guides.h){ctx.beginPath();ctx.moveTo(0,gy*k);ctx.lineTo(cv.width,gy*k);ctx.stroke();}
+  ctx.setLineDash([]);
+  const layer=selLayer();
+  if(layer){
+    const g=layerGeom(layer,ds.w,ds.h);
+    const cos=Math.cos(g.rot),sin=Math.sin(g.rot);
+    const corner=(lx,ly)=>({x:(g.cx+lx*cos-ly*sin)*k,y:(g.cy+lx*sin+ly*cos)*k});
+    const cs=[corner(-g.w/2,-g.h/2),corner(g.w/2,-g.h/2),corner(g.w/2,g.h/2),corner(-g.w/2,g.h/2)];
+    ctx.strokeStyle="#ff5c48";ctx.lineWidth=2*dpr;
+    ctx.beginPath();cs.forEach((c,i)=>i?ctx.lineTo(c.x,c.y):ctx.moveTo(c.x,c.y));ctx.closePath();ctx.stroke();
+    const topMid=corner(0,-g.h/2);
+    const rotH={x:clamp(topMid.x+sin*40*dpr,14*dpr,cv.width-14*dpr),
+                y:clamp(topMid.y-cos*40*dpr,14*dpr,cv.height-14*dpr)};
+    ctx.beginPath();ctx.moveTo(topMid.x,topMid.y);ctx.lineTo(rotH.x,rotH.y);ctx.stroke();
+    const drawHandle=(p,fill)=>{
+      ctx.beginPath();ctx.arc(p.x,p.y,11*dpr,0,Math.PI*2);
+      ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=2.2*dpr;ctx.strokeStyle="#ff5c48";ctx.stroke();
+    };
+    drawHandle(cs[2],"#ffffff");
+    drawHandle(rotH,"#ffd640");
+    ctx.fillStyle="#223140";ctx.font="700 "+(13*dpr)+"px sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("↻",rotH.x,rotH.y+1);
+    cv._geom={scaleHandle:cs[2],rotHandle:rotH,k,dpr};
+  }else cv._geom=null;
+}
+/* history */
+let lastHistTag="",lastHistTime=0;
+function snapshot(){return JSON.stringify({layers:S.layers,selId:S.selId});}
+function pushHistory(tag){
+  const now=Date.now();
+  if(tag&&tag===lastHistTag&&now-lastHistTime<700)return;
+  lastHistTag=tag||"";lastHistTime=now;
+  const s=snapshot();
+  if(S.history[S.history.length-1]===s)return;
+  S.history.push(s);
+  if(S.history.length>60)S.history.shift();
+}
+function undo(){
+  const cur=snapshot();
+  while(S.history.length&&S.history[S.history.length-1]===cur)S.history.pop();
+  if(!S.history.length){toast("取り消す操作がありません");return;}
+  const s=JSON.parse(S.history.pop());
+  S.layers=s.layers;S.selId=s.selId;
+  syncPanel();drawEditor();
+}
+$("btnUndo").addEventListener("click",undo);
+document.addEventListener("keydown",e=>{
+  if(S.step!==3)return;
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){e.preventDefault();undo();}
+  if((e.key==="Delete"||e.key==="Backspace")&&selLayer()&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){
+    e.preventDefault();deleteLayer();
+  }
+});
+/* editor pointer interaction */
+(function(){
+  const cv=$("editCanvas");
+  const pointers=new Map();
+  let mode=null,start=null;
+  function pos(e){
+    const r=cv.getBoundingClientRect();
+    return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height,rect:r};
+  }
+  function toDesign(p){const ds=designSize();return{x:p.x/cv.width*ds.w,y:p.y/cv.height*ds.h};}
+  function hitLayer(dp){
+    const ds=designSize();
+    for(let i=S.layers.length-1;i>=0;i--){
+      const layer=S.layers[i],g=layerGeom(layer,ds.w,ds.h);
+      const dx=dp.x-g.cx,dy=dp.y-g.cy;
+      const cos=Math.cos(-g.rot),sin=Math.sin(-g.rot);
+      const lx=dx*cos-dy*sin,ly=dx*sin+dy*cos;
+      const pad=18/k0();
+      if(Math.abs(lx)<=g.w/2+pad&&Math.abs(ly)<=g.h/2+pad)return layer;
+    }
+    return null;
+  }
+  function k0(){const ds=designSize();return cv.width/ds.w/(window.devicePixelRatio||1);}
+  cv.addEventListener("pointerdown",e=>{
+    cv.setPointerCapture(e.pointerId);
+    const p=pos(e);pointers.set(e.pointerId,p);
+    const ds=designSize(),dp=toDesign(p);
+    if(pointers.size===2&&selLayer()){
+      const pts=[...pointers.values()];
+      const layer=selLayer();
+      mode="pinch";
+      start={dist:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),
+        ang:Math.atan2(pts[1].y-pts[0].y,pts[1].x-pts[0].x),
+        mid:toDesign({x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2}),
+        wFrac:layer.wFrac,rot:layer.rot,cx:layer.cx,cy:layer.cy};
+      return;
+    }
+    const layer=selLayer(),geom=cv._geom;
+    if(layer&&geom){
+      const dpr=geom.dpr;
+      if(Math.hypot(p.x-geom.scaleHandle.x,p.y-geom.scaleHandle.y)<26*dpr){
+        pushHistory();mode="scale";
+        const g=layerGeom(layer,ds.w,ds.h);
+        start={dist:Math.hypot(dp.x-g.cx,dp.y-g.cy),wFrac:layer.wFrac};
+        return;
+      }
+      if(Math.hypot(p.x-geom.rotHandle.x,p.y-geom.rotHandle.y)<26*dpr){
+        pushHistory();mode="rotate";start={};return;
+      }
+    }
+    const hit=hitLayer(dp);
+    if(hit){
+      if(hit.id!==S.selId){S.selId=hit.id;syncPanel();}
+      pushHistory();mode="drag";
+      start={dp,cx:hit.cx,cy:hit.cy};
+      drawEditor();
+    }else{
+      S.selId=null;mode=null;syncPanel();drawEditor();
+    }
+  });
+  cv.addEventListener("pointermove",e=>{
+    if(!pointers.has(e.pointerId))return;
+    const p=pos(e);pointers.set(e.pointerId,p);
+    const layer=selLayer();if(!layer||!mode)return;
+    const ds=designSize(),dp=toDesign(p);
+    if(mode==="pinch"&&pointers.size>=2){
+      const pts=[...pointers.values()];
+      const dist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+      const ang=Math.atan2(pts[1].y-pts[0].y,pts[1].x-pts[0].x);
+      const mid=toDesign({x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2});
+      layer.wFrac=clamp(start.wFrac*dist/Math.max(1,start.dist),0.04,1.6);
+      layer.rot=start.rot+(ang-start.ang)*180/Math.PI;
+      layer.cx=clamp(start.cx+(mid.x-start.mid.x)/ds.w,-0.3,1.3);
+      layer.cy=clamp(start.cy+(mid.y-start.mid.y)/ds.h,-0.3,1.3);
+    }else if(mode==="drag"){
+      let cx=start.cx+(dp.x-start.dp.x)/ds.w;
+      let cy=start.cy+(dp.y-start.dp.y)/ds.h;
+      /* snapping: center and edges */
+      const g=layerGeom(layer,ds.w,ds.h);
+      const cos=Math.abs(Math.cos(g.rot)),sin=Math.abs(Math.sin(g.rot));
+      const ex=(g.w*cos+g.h*sin)/2,ey=(g.w*sin+g.h*cos)/2;
+      const thr=10*ds.w/p.rect.width;
+      guides={v:[],h:[]};
+      const snapX=[[ds.w/2,ds.w/2],[ex,0],[ds.w-ex,ds.w]];
+      for(const[target,guide]of snapX)
+        if(Math.abs(cx*ds.w-target)<thr){cx=target/ds.w;guides.v.push(guide);break;}
+      const snapY=[[ds.h/2,ds.h/2],[ey,0],[ds.h-ey,ds.h]];
+      for(const[target,guide]of snapY)
+        if(Math.abs(cy*ds.h-target)<thr){cy=target/ds.h;guides.h.push(guide);break;}
+      layer.cx=clamp(cx,-0.3,1.3);layer.cy=clamp(cy,-0.3,1.3);
+    }else if(mode==="scale"){
+      const g=layerGeom(layer,ds.w,ds.h);
+      const dist=Math.hypot(dp.x-g.cx,dp.y-g.cy);
+      layer.wFrac=clamp(start.wFrac*dist/Math.max(1,start.dist),0.04,1.6);
+    }else if(mode==="rotate"){
+      const g=layerGeom(layer,ds.w,ds.h);
+      let deg=Math.atan2(dp.y-g.cy,dp.x-g.cx)*180/Math.PI+90;
+      const snapped=Math.round(deg/15)*15;
+      if(Math.abs(deg-snapped)<4)deg=snapped;
+      layer.rot=deg;
+    }
+    syncSliders();drawEditor();
+  });
+  function endPointer(e){
+    pointers.delete(e.pointerId);
+    if(pointers.size===0){mode=null;guides={v:[],h:[]};drawEditor();syncPanel();}
+    else if(mode==="pinch")mode=null;
+  }
+  cv.addEventListener("pointerup",endPointer);
+  cv.addEventListener("pointercancel",endPointer);
+})();
+/* style panel: tabs keep only one group of controls visible at a time */
+function setEditTab(name){
+  document.querySelectorAll("#editTabs button").forEach(b=>
+    b.setAttribute("aria-pressed",b.dataset.tab===name));
+  document.querySelectorAll(".tabpanel").forEach(p=>
+    p.classList.toggle("on",p.dataset.panel===name));
+}
+document.querySelectorAll("#editTabs button").forEach(b=>
+  b.addEventListener("click",()=>setEditTab(b.dataset.tab)));
+function styleOf(){const l=selLayer();return l?l.style:null;}
+function buildPresets(){
+  const box=$("presetBox");box.innerHTML="";
+  PRESETS.forEach(p=>{
+    const b=document.createElement("button");
+    b.className="preset";
+    const sampleStyle=p.fillOn
+      ?"color:"+p.ink+";background:"+p.fill+";border:2px solid #141414;border-radius:999px;padding:1px 10px"
+      :"color:"+p.ink+";text-shadow:"+(p.outlineOn?"2px 0 0 "+p.outline+",-2px 0 0 "+p.outline+",0 2px 0 "+p.outline+",0 -2px 0 "+p.outline:"none");
+    b.innerHTML='<span class="sample"><span style="'+sampleStyle+'">'+p.sample+"</span></span>"+p.name;
+    b.addEventListener("click",()=>{
+      const l=selLayer();if(!l)return;
+      pushHistory();
+      l.style=Object.assign({},p);
+      syncPanel();drawEditor();
+    });
+    box.appendChild(b);
+  });
+}
+buildPresets();
+buildSwatches($("inkSwatches"),INK_COLORS,
+  ()=>styleOf()?styleOf().ink:"#141414",
+  v=>{const s=styleOf();if(!s)return;pushHistory("ink");s.ink=v;drawEditor();});
+buildSwatches($("outlineSwatches"),INK_COLORS,
+  ()=>styleOf()?styleOf().outline:"#141414",
+  v=>{const s=styleOf();if(!s)return;pushHistory("outline");s.outline=v;drawEditor();});
+buildSwatches($("fillSwatches"),["#ffffff","#fff3cf","#ffd640","#141414","#ff7a5c","#2a7fff"],
+  ()=>styleOf()?styleOf().fill:"#ffffff",
+  v=>{const s=styleOf();if(!s)return;pushHistory("fill");s.fill=v;drawEditor();});
+function bindRange(id,fn){
+  $(id).addEventListener("input",e=>{const l=selLayer();if(!l)return;fn(l,+e.target.value);drawEditor();});
+}
+bindRange("thickRange",(l,v)=>{pushHistory("thick");l.style.thick=v;$("thickVal").textContent=v;});
+bindRange("outlineRange",(l,v)=>{pushHistory("ow");l.style.outlineW=v;$("outlineVal").textContent=v;});
+bindRange("sizeRange",(l,v)=>{pushHistory("size");l.wFrac=v/100;$("sizeVal").textContent=v+"%";});
+bindRange("rotRange",(l,v)=>{pushHistory("rot");l.rot=v;$("rotVal").textContent=v+"°";});
+function bindToggle(id,key){
+  $(id).addEventListener("click",()=>{
+    const l=selLayer();if(!l)return;
+    pushHistory();
+    l.style[key]=!l.style[key];
+    syncPanel();drawEditor();
+  });
+}
+bindToggle("outlineToggle","outlineOn");
+bindToggle("shadowToggle","shadow");
+bindToggle("fillToggle","fillOn");
+function syncSliders(){
+  const l=selLayer();if(!l)return;
+  $("sizeRange").value=Math.round(l.wFrac*100);
+  $("sizeVal").textContent=Math.round(l.wFrac*100)+"%";
+  let r=Math.round(((l.rot+180)%360+360)%360-180);
+  $("rotRange").value=r;$("rotVal").textContent=r+"°";
+}
+function syncPanel(){
+  const l=selLayer();
+  $("noSelHint").classList.toggle("hidden",!!l);
+  document.querySelectorAll(".needs-sel").forEach(el=>el.classList.toggle("hidden",!l));
+  if(!l)return;
+  const s=l.style;
+  $("thickRange").value=s.thick;$("thickVal").textContent=s.thick;
+  $("outlineRange").value=s.outlineW;$("outlineVal").textContent=s.outlineW;
+  const setT=(id,on)=>{const b=$(id);b.setAttribute("aria-pressed",on);b.textContent=on?"あり":"なし";};
+  setT("outlineToggle",s.outlineOn);
+  setT("shadowToggle",s.shadow);
+  setT("fillToggle",s.fillOn);
+  $("outlineBody").classList.toggle("hidden",!s.outlineOn);
+  $("fillBody").classList.toggle("hidden",!s.fillOn);
+  refreshSwatches($("inkSwatches"),()=>s.ink);
+  refreshSwatches($("outlineSwatches"),()=>s.outline);
+  refreshSwatches($("fillSwatches"),()=>s.fill);
+  syncSliders();
+}
+function deleteLayer(){
+  const l=selLayer();if(!l)return;
+  pushHistory();
+  S.layers=S.layers.filter(x=>x.id!==l.id);
+  S.selId=S.layers.length?S.layers[S.layers.length-1].id:null;
+  if(!S.selId)setEditTab("place");
+  syncPanel();drawEditor();
+}
+$("btnDel").addEventListener("click",deleteLayer);
+$("btnDup").addEventListener("click",()=>{
+  const l=selLayer();if(!l)return;
+  pushHistory();
+  const copy=JSON.parse(JSON.stringify(l));
+  copy.id=S.nextId++;copy.cx=clamp(copy.cx+0.04,0,1.2);copy.cy=clamp(copy.cy+0.04,0,1.2);
+  S.layers.push(copy);S.selId=copy.id;
+  syncPanel();drawEditor();
+});
+$("btnFront").addEventListener("click",()=>{
+  const l=selLayer();if(!l)return;pushHistory();
+  S.layers=S.layers.filter(x=>x.id!==l.id);S.layers.push(l);drawEditor();
+});
+$("btnBack").addEventListener("click",()=>{
+  const l=selLayer();if(!l)return;pushHistory();
+  S.layers=S.layers.filter(x=>x.id!==l.id);S.layers.unshift(l);drawEditor();
+});
+function buildTray(){
+  const tray=$("blockTray");tray.innerHTML="";
+  selectedBlocks().forEach((b,i)=>{
+    const btn=document.createElement("button");
+    btn.className="trayitem";
+    const a=extractBlock(b);
+    const res=renderBlock(b,Object.assign({},PRESETS[4]),180);
+    const cv=mkCanvas(160,104),ctx=cv.getContext("2d");
+    const k=Math.min(150/res.canvas.width,96/res.canvas.height);
+    ctx.drawImage(res.canvas,(160-res.canvas.width*k)/2,(104-res.canvas.height*k)/2,
+      res.canvas.width*k,res.canvas.height*k);
+    btn.appendChild(cv);
+    const label=document.createElement("span");
+    label.textContent="塊"+(S.blocks.indexOf(b)+1)+"を追加";
+    btn.appendChild(label);
+    btn.addEventListener("click",()=>{
+      pushHistory();
+      const ds=designSize();
+      let wFrac=Math.min(0.5,0.6*ds.h/ds.w*a.w/a.h);
+      const layer={id:S.nextId++,blockId:b.id,cx:0.5,cy:0.5,wFrac,rot:0,
+        style:defaultStyleFor(b,S.layers.length)};
+      S.layers.push(layer);S.selId=layer.id;
+      syncPanel();drawEditor();
+      toast("塊を追加しました");
+    });
+    tray.appendChild(btn);
+  });
+}
+/* small view */
+$("btnSmallView").addEventListener("click",()=>{
+  const ds=designSize();
+  for(const w of[320,160]){
+    const cv=$("smallCanvas"+w);
+    cv.width=w;cv.height=Math.round(w*ds.h/ds.w);
+    renderDesign(cv.getContext("2d"),cv.width,cv.height,true);
+  }
+  $("smallModal").classList.add("on");
+});
+$("btnCloseSmall").addEventListener("click",()=>$("smallModal").classList.remove("on"));
+$("smallModal").addEventListener("click",e=>{if(e.target.id==="smallModal")$("smallModal").classList.remove("on");});
+$("toStep4").addEventListener("click",()=>gotoStep(4));
+</script>
+<script>
+"use strict";
+/* ============ step 4: export ============ */
+let exportCanvas=null,exportUrl=null;
+function enterExport(){
+  const ds=designSize();
+  exportCanvas=mkCanvas(ds.w,ds.h);
+  renderDesign(exportCanvas.getContext("2d"),ds.w,ds.h,false);
+  if(exportUrl)URL.revokeObjectURL(exportUrl);
+  exportCanvas.toBlob(blob=>{
+    exportUrl=URL.createObjectURL(blob);
+    $("exportImg").src=exportUrl;
+  },"image/png");
+  $("exportMeta").textContent=ds.w+" × "+ds.h+" px のPNGです。"+
+    (S.bg.type==="transparent"?"背景は透明です。":"");
+  $("btnShare").classList.toggle("hidden",
+    !(navigator.share&&navigator.canShare));
+  buildBlockExport();
+}
+function downloadBlob(blob,name){
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+$("btnSave").addEventListener("click",()=>{
+  if(!exportCanvas)return;
+  const ds=designSize();
+  exportCanvas.toBlob(blob=>{
+    downloadBlob(blob,"tegaki-"+ds.w+"x"+ds.h+".png");
+    toast("PNGを保存しました");
+  },"image/png");
+});
+$("btnShare").addEventListener("click",()=>{
+  if(!exportCanvas)return;
+  const ds=designSize();
+  exportCanvas.toBlob(async blob=>{
+    const file=new File([blob],"tegaki-"+ds.w+"x"+ds.h+".png",{type:"image/png"});
+    try{
+      if(navigator.canShare&&navigator.canShare({files:[file]}))
+        await navigator.share({files:[file]});
+      else toast("このブラウザでは共有できません。保存を使ってください");
+    }catch(e){/* user cancelled */}
+  },"image/png");
+});
+function buildBlockExport(){
+  const list=$("blockExportList");list.innerHTML="";
+  selectedBlocks().forEach(b=>{
+    const a=extractBlock(b);
+    const layer=S.layers.find(l=>l.blockId===b.id);
+    const style=layer?layer.style:Object.assign({},PRESETS[4]);
+    const row=document.createElement("div");row.className="blockrow";
+    const thumb=document.createElement("div");thumb.className="thumb";
+    const res=renderBlock(b,style,Math.min(360,a.w));
+    const cv=mkCanvas(192,128),ctx=cv.getContext("2d");
+    const k=Math.min(184/res.canvas.width,120/res.canvas.height);
+    ctx.drawImage(res.canvas,(192-res.canvas.width*k)/2,(128-res.canvas.height*k)/2,
+      res.canvas.width*k,res.canvas.height*k);
+    thumb.appendChild(cv);row.appendChild(thumb);
+    const meta=document.createElement("div");meta.className="meta";
+    const targetW=Math.min(1600,a.w);
+    meta.innerHTML="塊"+(S.blocks.indexOf(b)+1)+"<small>透過PNG・幅約"+targetW+"px</small>";
+    row.appendChild(meta);
+    const btn=document.createElement("button");
+    btn.className="btn small";btn.textContent="保存";
+    btn.addEventListener("click",()=>{
+      const full=renderBlock(b,style,targetW);
+      full.canvas.toBlob(blob=>{
+        downloadBlob(blob,"tegaki-block"+(S.blocks.indexOf(b)+1)+".png");
+        toast("塊"+(S.blocks.indexOf(b)+1)+"を保存しました");
+      },"image/png");
+    });
+    row.appendChild(btn);
+    list.appendChild(row);
+  });
+  if(!selectedBlocks().length)
+    list.innerHTML='<p class="hint">使う塊が選ばれていません。1の画面で選んでください。</p>';
+}
+/* resize redraw */
+let resizeTimer=0;
+window.addEventListener("resize",()=>{
+  clearTimeout(resizeTimer);
+  resizeTimer=setTimeout(()=>{
+    if(S.step===1&&S.sheet)drawSheet();
+    if(S.step===2)drawBgPreview();
+    if(S.step===3)drawEditor();
+  },160);
+});
+</script>
+</body>
+</html>
